@@ -1,0 +1,21 @@
+.DS_Store
+
+# Java
+demo/target/
+**/target/
+
+# Node
+**/node_modules/
+**/dist/
+**/*.tsbuildinfo
+公众号排版/vite.config.js
+公众号排版/vite.config.d.ts
+
+# IDE
+**/.idea/
+**/.vscode/
+*.iml
+
+# Secrets
+.env
+*.local
