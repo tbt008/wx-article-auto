@@ -14,6 +14,8 @@ public record Article(
         String author,
         String templateId,
         String accountId,
+        String sourceUrl,
+        String styleTemplateId,
         Instant createdAt,
         Instant updatedAt,
         Instant publishedAt

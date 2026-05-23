@@ -7,12 +7,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Repository;
 
 /**
  * 内存版模板仓储。保存默认模板时会自动取消其他模板默认状态。
  */
 @Repository
+@Primary
 public class InMemoryArticleTemplateRepository implements ArticleTemplateRepository {
 
     private final ConcurrentHashMap<String, ArticleTemplate> templates = new ConcurrentHashMap<>();

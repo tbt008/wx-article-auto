@@ -11,6 +11,8 @@ public record SaveArticleRequest(
         String status,
         String author,
         String templateId,
-        String accountId
+        String accountId,
+        String sourceUrl,
+        String styleTemplateId
 ) {
 }

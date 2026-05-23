@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 /**
  * MySQL 文章仓储实现。
  */
-@Primary
 @Repository
 public class JdbcArticleRepository implements ArticleRepository {
 
@@ -25,14 +24,16 @@ public class JdbcArticleRepository implements ArticleRepository {
     @Override
     public Article save(Article article) {
         jdbcTemplate.update("""
-                INSERT INTO article (id, title, digest, markdown, status, author, template_id, account_id, created_at, updated_at, published_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO article (id, title, digest, markdown, status, author, template_id, account_id, source_url, style_template_id, created_at, updated_at, published_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE title=VALUES(title), digest=VALUES(digest), markdown=VALUES(markdown),
                   status=VALUES(status), author=VALUES(author), template_id=VALUES(template_id), account_id=VALUES(account_id),
+                  source_url=VALUES(source_url), style_template_id=VALUES(style_template_id),
                   updated_at=VALUES(updated_at), published_at=VALUES(published_at)
                 """,
                 article.id(), article.title(), article.digest(), article.markdown(), article.status(), article.author(),
-                article.templateId(), article.accountId(), Timestamp.from(article.createdAt()), Timestamp.from(article.updatedAt()),
+                article.templateId(), article.accountId(), article.sourceUrl(), article.styleTemplateId(),
+                Timestamp.from(article.createdAt()), Timestamp.from(article.updatedAt()),
                 article.publishedAt() == null ? null : Timestamp.from(article.publishedAt()));
         return article;
     }

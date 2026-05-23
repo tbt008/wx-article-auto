@@ -18,8 +18,12 @@ public class DatabaseInitializer {
 
     @PostConstruct
     public void init() {
-        createTables();
-        seedDefaults();
+        try {
+            createTables();
+            seedDefaults();
+        } catch (Exception exception) {
+            System.err.println("Database initialization skipped: " + exception.getMessage());
+        }
     }
 
     private void createTables() {
@@ -43,6 +47,8 @@ public class DatabaseInitializer {
                   author VARCHAR(64) DEFAULT '',
                   template_id VARCHAR(64) DEFAULT '',
                   account_id VARCHAR(64) DEFAULT '',
+                  source_url VARCHAR(1024) DEFAULT '',
+                  style_template_id VARCHAR(64) DEFAULT '',
                   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                   published_at TIMESTAMP NULL,
@@ -50,6 +56,8 @@ public class DatabaseInitializer {
                   INDEX idx_article_updated_at (updated_at)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        addColumnIfMissing("article", "source_url", "VARCHAR(1024) DEFAULT ''");
+        addColumnIfMissing("article", "style_template_id", "VARCHAR(64) DEFAULT ''");
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS wechat_account (
                   id VARCHAR(64) PRIMARY KEY,
@@ -105,6 +113,39 @@ public class DatabaseInitializer {
                   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS topic_analysis (
+                  id VARCHAR(64) PRIMARY KEY,
+                  keyword VARCHAR(128) NOT NULL,
+                  range_label VARCHAR(32) NOT NULL,
+                  status VARCHAR(32) NOT NULL,
+                  progress INT NOT NULL DEFAULT 0,
+                  article_count INT NOT NULL DEFAULT 0,
+                  insights_json JSON NOT NULL,
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                  INDEX idx_topic_keyword (keyword),
+                  INDEX idx_topic_updated_at (updated_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS topic_analysis_article (
+                  id VARCHAR(64) PRIMARY KEY,
+                  analysis_id VARCHAR(64) NOT NULL,
+                  title VARCHAR(255) NOT NULL,
+                  url VARCHAR(1024) DEFAULT '',
+                  account_name VARCHAR(128) DEFAULT '',
+                  read_count INT NOT NULL DEFAULT 0,
+                  like_count INT NOT NULL DEFAULT 0,
+                  comment_count INT NOT NULL DEFAULT 0,
+                  interaction_rate DOUBLE NOT NULL DEFAULT 0,
+                  published_at TIMESTAMP NULL,
+                  summary VARCHAR(1024) DEFAULT '',
+                  INDEX idx_topic_article_analysis (analysis_id),
+                  INDEX idx_topic_article_likes (like_count),
+                  INDEX idx_topic_article_interaction (interaction_rate)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
     }
 
     private void seedDefaults() {
@@ -128,5 +169,13 @@ public class DatabaseInitializer {
                 INSERT IGNORE INTO system_setting (setting_key, setting_value)
                 VALUES ('contact_author', '作者微信/邮箱可在这里配置。')
                 """);
+    }
+
+    private void addColumnIfMissing(String table, String column, String definition) {
+        try {
+            jdbcTemplate.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
+        } catch (Exception ignored) {
+            // Some MySQL versions do not support ADD COLUMN IF NOT EXISTS.
+        }
     }
 }

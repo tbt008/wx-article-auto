@@ -15,7 +15,6 @@ import org.springframework.stereotype.Repository;
 /**
  * MySQL 排版模板仓储实现。
  */
-@Primary
 @Repository
 public class JdbcArticleTemplateRepository implements ArticleTemplateRepository {
 

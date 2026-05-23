@@ -22,6 +22,8 @@ final class ArticleRowMapper {
                 rs.getString("author"),
                 rs.getString("template_id"),
                 rs.getString("account_id"),
+                rs.getString("source_url"),
+                rs.getString("style_template_id"),
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("updated_at").toInstant(),
                 rs.getTimestamp("published_at") == null ? null : rs.getTimestamp("published_at").toInstant()

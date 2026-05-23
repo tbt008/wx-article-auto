@@ -42,6 +42,8 @@ public class ArticleServiceImpl implements ArticleService {
                 nullToEmpty(request.author()),
                 nullToEmpty(request.templateId()),
                 nullToEmpty(request.accountId()),
+                nullToEmpty(request.sourceUrl()),
+                nullToEmpty(request.styleTemplateId()),
                 existing == null ? now : existing.createdAt(),
                 now,
                 existing == null ? null : existing.publishedAt()
@@ -74,6 +76,8 @@ public class ArticleServiceImpl implements ArticleService {
                 article.author(),
                 article.templateId(),
                 article.accountId(),
+                article.sourceUrl(),
+                article.styleTemplateId(),
                 article.createdAt(),
                 now,
                 now
