@@ -1,6 +1,5 @@
 package com.wechat.publisher.config;
 
-import com.wechat.publisher.common.constant.DefaultWechatCover;
 import jakarta.annotation.PostConstruct;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -32,13 +31,22 @@ public class DatabaseInitializer {
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS app_user (
                   id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                  uuid CHAR(36) NOT NULL UNIQUE,
                   username VARCHAR(64) NOT NULL UNIQUE,
+                  email VARCHAR(128) NOT NULL UNIQUE,
                   password VARCHAR(128) NOT NULL,
                   display_name VARCHAR(64) NOT NULL,
                   role VARCHAR(32) NOT NULL,
                   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
                 """);
+        addColumnIfMissing("app_user", "uuid", "CHAR(36) NULL");
+        addColumnIfMissing("app_user", "email", "VARCHAR(128) DEFAULT ''");
+        addColumnIfMissing("app_user", "avatar_url", "VARCHAR(1024) DEFAULT ''");
+        backfillUserUuid();
+        backfillUserEmail();
+        ensureUserUuidConstraints();
+        ensureUserEmailConstraints();
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS article (
                   id VARCHAR(64) PRIMARY KEY,
@@ -46,6 +54,7 @@ public class DatabaseInitializer {
                   title VARCHAR(255) NOT NULL,
                   digest VARCHAR(512) DEFAULT '',
                   markdown MEDIUMTEXT NOT NULL,
+                  cover VARCHAR(1024) DEFAULT '',
                   status VARCHAR(32) NOT NULL DEFAULT 'DRAFT',
                   author VARCHAR(64) DEFAULT '',
                   template_id VARCHAR(64) DEFAULT '',
@@ -64,6 +73,7 @@ public class DatabaseInitializer {
         ensureNumericUserIdColumn("article");
         addColumnIfMissing("article", "source_url", "VARCHAR(1024) DEFAULT ''");
         addColumnIfMissing("article", "style_template_id", "VARCHAR(64) DEFAULT ''");
+        addColumnIfMissing("article", "cover", "VARCHAR(1024) DEFAULT ''");
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS wechat_account (
                   id VARCHAR(64) PRIMARY KEY,
@@ -118,6 +128,27 @@ public class DatabaseInitializer {
                 """);
         addColumnIfMissing("publish_record", "user_id", "VARCHAR(64) DEFAULT ''");
         ensureNumericUserIdColumn("publish_record");
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS wechat_image_material (
+                  id VARCHAR(64) PRIMARY KEY,
+                  user_id BIGINT NOT NULL DEFAULT 1,
+                  account_id VARCHAR(64) NOT NULL,
+                  usage_type VARCHAR(32) NOT NULL,
+                  original_name VARCHAR(255) DEFAULT '',
+                  content_type VARCHAR(128) DEFAULT '',
+                  size_bytes BIGINT NOT NULL DEFAULT 0,
+                  sha256 VARCHAR(64) DEFAULT '',
+                  media_id VARCHAR(255) DEFAULT '',
+                  wechat_url VARCHAR(1024) DEFAULT '',
+                  display_status VARCHAR(32) NOT NULL DEFAULT 'unchecked',
+                  probe_message VARCHAR(512) DEFAULT '',
+                  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                  INDEX idx_wechat_material_user_account (user_id, account_id),
+                  INDEX idx_wechat_material_sha (sha256),
+                  INDEX idx_wechat_material_status (display_status)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+                """);
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS change_log (
                   id VARCHAR(64) PRIMARY KEY,
@@ -195,9 +226,11 @@ public class DatabaseInitializer {
 
     private void seedDefaults() {
         jdbcTemplate.update("""
-                INSERT IGNORE INTO app_user (id, username, password, display_name, role)
-                VALUES (1, 'admin', 'admin123', '管理员', 'ADMIN')
+                INSERT IGNORE INTO app_user (id, uuid, username, email, password, display_name, role)
+                VALUES (1, UUID(), 'admin@example.com', 'admin@example.com', 'admin123', '管理员', 'ADMIN')
                 """);
+        backfillUserUuid();
+        backfillUserEmail();
         jdbcTemplate.update("""
                 INSERT IGNORE INTO change_log (id, version, title, content)
                 VALUES ('log_001', '0.2.0', '公众号运营后台成型', '新增文章库、Agent 接口、公众号发布记录、模板和账号管理。')
@@ -205,7 +238,7 @@ public class DatabaseInitializer {
         jdbcTemplate.update("""
                 INSERT IGNORE INTO wechat_account (id, user_id, name, app_id, app_secret, author, default_thumb_media_id)
                 VALUES (?, 1, ?, '', '', ?, ?)
-                """, "acc_default", "默认公众号", "AI", DefaultWechatCover.PUBLIC_URL);
+                """, "acc_default", "默认公众号", "AI", "");
         jdbcTemplate.update("""
                 INSERT IGNORE INTO article_template (id, user_id, name, theme_json, settings_json, default_template)
                 VALUES ('tpl_default', 1, '默认排版模板', '{"primary":"#246bfe","text":"#1f2937"}', '{}', 1)
@@ -213,6 +246,14 @@ public class DatabaseInitializer {
         jdbcTemplate.update("""
                 INSERT IGNORE INTO system_setting (setting_key, setting_value)
                 VALUES ('contact_author', '作者微信/邮箱可在这里配置。')
+                """);
+        jdbcTemplate.update("""
+                INSERT IGNORE INTO system_setting (setting_key, setting_value)
+                VALUES ('announcements', '[]')
+                """);
+        jdbcTemplate.update("""
+                INSERT IGNORE INTO system_setting (setting_key, setting_value)
+                VALUES ('announcements_enabled', 'true')
                 """);
     }
 
@@ -230,6 +271,48 @@ public class DatabaseInitializer {
             jdbcTemplate.execute("ALTER TABLE " + table + " MODIFY COLUMN user_id BIGINT NOT NULL DEFAULT 1");
         } catch (Exception ignored) {
             // Older local schemas are best-effort migrated during startup.
+        }
+    }
+
+    private void backfillUserUuid() {
+        try {
+            jdbcTemplate.update("UPDATE app_user SET uuid = UUID() WHERE uuid IS NULL OR uuid = ''");
+        } catch (Exception ignored) {
+            // The uuid column may not exist yet on very old local schemas.
+        }
+    }
+
+    private void ensureUserUuidConstraints() {
+        try {
+            jdbcTemplate.execute("ALTER TABLE app_user MODIFY COLUMN uuid CHAR(36) NOT NULL");
+        } catch (Exception ignored) {
+            // Keep startup resilient if the local database has incompatible legacy rows.
+        }
+        try {
+            jdbcTemplate.execute("CREATE UNIQUE INDEX idx_app_user_uuid ON app_user (uuid)");
+        } catch (Exception ignored) {
+            // Index already exists on fresh schemas.
+        }
+    }
+
+    private void backfillUserEmail() {
+        try {
+            jdbcTemplate.update("UPDATE app_user SET email = CONCAT(username, '@local.dev') WHERE email IS NULL OR email = ''");
+        } catch (Exception ignored) {
+            // The email column may not exist yet on very old local schemas.
+        }
+    }
+
+    private void ensureUserEmailConstraints() {
+        try {
+            jdbcTemplate.execute("ALTER TABLE app_user MODIFY COLUMN email VARCHAR(128) NOT NULL");
+        } catch (Exception ignored) {
+            // Keep startup resilient if old rows contain incompatible values.
+        }
+        try {
+            jdbcTemplate.execute("CREATE UNIQUE INDEX idx_app_user_email ON app_user (email)");
+        } catch (Exception ignored) {
+            // Index already exists on fresh schemas.
         }
     }
 

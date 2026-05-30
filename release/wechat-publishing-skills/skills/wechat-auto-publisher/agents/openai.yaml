@@ -1,0 +1,4 @@
+interface:
+  display_name: "WeChat Auto Publisher"
+  short_description: "Upload Markdown and publish WeChat drafts"
+  default_prompt: "Use $wechat-auto-publisher to publish my local Markdown article to a WeChat draft."

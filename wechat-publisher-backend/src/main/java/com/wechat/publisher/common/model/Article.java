@@ -11,6 +11,7 @@ public record Article(
         String title,
         String digest,
         String markdown,
+        String cover,
         String status,
         String author,
         String templateId,

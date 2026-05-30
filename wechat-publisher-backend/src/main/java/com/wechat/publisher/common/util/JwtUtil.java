@@ -36,7 +36,30 @@ public final class JwtUtil {
             return false;
         }
         String expected = sign(secret, parts[0] + "." + parts[1]);
-        return constantTimeEquals(expected, parts[2]);
+        if (!constantTimeEquals(expected, parts[2])) {
+            return false;
+        }
+        Object exp = payload(token).get("exp");
+        if (!(exp instanceof Number number)) {
+            return false;
+        }
+        return number.longValue() > Instant.now().getEpochSecond();
+    }
+
+    public static Map<String, Object> payload(String token) {
+        if (token == null || token.isBlank()) {
+            return Map.of();
+        }
+        String[] parts = token.split("\\.");
+        if (parts.length != 3) {
+            return Map.of();
+        }
+        try {
+            String json = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+            return JsonUtil.toMap(json);
+        } catch (Exception ignored) {
+            return Map.of();
+        }
     }
 
     private static String sign(String secret, String value) {

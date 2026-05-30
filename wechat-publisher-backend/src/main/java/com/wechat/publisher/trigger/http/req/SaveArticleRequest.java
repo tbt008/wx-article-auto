@@ -9,6 +9,7 @@ public record SaveArticleRequest(
         String title,
         String digest,
         String markdown,
+        String cover,
         String status,
         String author,
         String templateId,

@@ -1,6 +1,7 @@
 package com.wechat.publisher.trigger.http.controller;
 
 import com.wechat.publisher.applicationcase.WechatPublishApplicationCase;
+import com.wechat.publisher.adapter.port.WechatDraftPort;
 import com.wechat.publisher.common.model.Article;
 import com.wechat.publisher.common.model.ArticleTemplate;
 import com.wechat.publisher.common.model.ChangeLog;
@@ -10,7 +11,6 @@ import com.wechat.publisher.common.model.StyleLearningResult;
 import com.wechat.publisher.common.model.TopicAnalysis;
 import com.wechat.publisher.common.resp.ApiResponse;
 import com.wechat.publisher.service.StyleLearningService;
-import com.wechat.publisher.service.FileService;
 import com.wechat.publisher.service.TopicAnalysisService;
 import com.wechat.publisher.trigger.http.req.CreateTopicAnalysisRequest;
 import com.wechat.publisher.trigger.http.req.LoginRequest;
@@ -18,21 +18,29 @@ import com.wechat.publisher.trigger.http.req.ParseStyleUrlRequest;
 import com.wechat.publisher.trigger.http.req.PublishArticleRequest;
 import com.wechat.publisher.trigger.http.req.PublishDraftRequest;
 import com.wechat.publisher.trigger.http.req.RegisterRequest;
+import com.wechat.publisher.trigger.http.req.SaveAnnouncementSettingsRequest;
 import com.wechat.publisher.trigger.http.req.SaveAccountRequest;
 import com.wechat.publisher.trigger.http.req.SaveArticleRequest;
 import com.wechat.publisher.trigger.http.req.SaveStyleTemplateRequest;
 import com.wechat.publisher.trigger.http.req.SaveTemplateRequest;
 import com.wechat.publisher.trigger.http.req.SyncStyleLearningRequest;
+import com.wechat.publisher.trigger.http.req.UpdateImageProbeRequest;
+import com.wechat.publisher.trigger.http.req.UpdateProfileRequest;
+import com.wechat.publisher.trigger.http.resp.AnnouncementSettingsResponse;
 import com.wechat.publisher.trigger.http.resp.AccountResponse;
 import com.wechat.publisher.trigger.http.resp.CoverMaterialResponse;
 import com.wechat.publisher.trigger.http.resp.DashboardResponse;
-import com.wechat.publisher.trigger.http.resp.FileUploadResponse;
 import com.wechat.publisher.trigger.http.resp.LoginResponse;
 import com.wechat.publisher.trigger.http.resp.PublishDraftResponse;
 import com.wechat.publisher.trigger.http.resp.StyleLearningKeyResponse;
 import com.wechat.publisher.trigger.http.resp.TopicAnalysisDetailResponse;
+import com.wechat.publisher.trigger.http.resp.WechatImageMaterialResponse;
 import com.wechat.publisher.common.util.UserIds;
+import java.time.Duration;
 import java.util.List;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -54,18 +62,15 @@ public class WechatPublishController {
     private final WechatPublishApplicationCase applicationCase;
     private final StyleLearningService styleLearningService;
     private final TopicAnalysisService topicAnalysisService;
-    private final FileService fileService;
 
     public WechatPublishController(
             WechatPublishApplicationCase applicationCase,
             StyleLearningService styleLearningService,
-            TopicAnalysisService topicAnalysisService,
-            FileService fileService
+            TopicAnalysisService topicAnalysisService
     ) {
         this.applicationCase = applicationCase;
         this.styleLearningService = styleLearningService;
         this.topicAnalysisService = topicAnalysisService;
-        this.fileService = fileService;
     }
 
     @PostMapping("/auth/login")
@@ -78,17 +83,25 @@ public class WechatPublishController {
         return ApiResponse.ok(applicationCase.register(request));
     }
 
-    @PostMapping("/files/upload")
-    public ApiResponse<FileUploadResponse> uploadFile(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(value = "directory", required = false) String directory
-    ) {
-        return ApiResponse.ok(fileService.upload(file, directory));
+    @GetMapping("/auth/profile")
+    public ApiResponse<LoginResponse> profile(@RequestParam Long userId) {
+        return ApiResponse.ok(applicationCase.profile(userId));
     }
 
-    @DeleteMapping("/files")
-    public ApiResponse<Boolean> deleteFile(@RequestParam String fileUrl) {
-        return ApiResponse.ok(fileService.delete(fileUrl));
+    @GetMapping("/auth/session")
+    public ApiResponse<LoginResponse> session(@RequestHeader(value = "auth-token", required = false) String token) {
+        return ApiResponse.ok(applicationCase.session(token));
+    }
+
+    @PostMapping("/auth/profile")
+    public ApiResponse<LoginResponse> updateProfile(@RequestParam Long userId, @RequestBody UpdateProfileRequest request) {
+        return ApiResponse.ok(applicationCase.updateProfile(userId, request));
+    }
+
+    @PostMapping("/auth/logout")
+    public ApiResponse<Void> logout(@RequestParam Long userId) {
+        applicationCase.logout(userId);
+        return ApiResponse.ok(null);
     }
 
     @GetMapping("/dashboard")
@@ -99,6 +112,21 @@ public class WechatPublishController {
     @GetMapping("/change-logs")
     public ApiResponse<List<ChangeLog>> changeLogs() {
         return ApiResponse.ok(applicationCase.changeLogs());
+    }
+
+    @GetMapping("/announcements")
+    public ApiResponse<AnnouncementSettingsResponse> visibleAnnouncements() {
+        return ApiResponse.ok(applicationCase.visibleAnnouncements());
+    }
+
+    @GetMapping("/announcements/settings")
+    public ApiResponse<AnnouncementSettingsResponse> announcementSettings() {
+        return ApiResponse.ok(applicationCase.announcementSettings());
+    }
+
+    @PostMapping("/announcements/settings")
+    public ApiResponse<AnnouncementSettingsResponse> saveAnnouncementSettings(@RequestBody SaveAnnouncementSettingsRequest request) {
+        return ApiResponse.ok(applicationCase.saveAnnouncementSettings(request));
     }
 
     @PostMapping("/articles")
@@ -150,6 +178,47 @@ public class WechatPublishController {
             @RequestParam("file") MultipartFile file
     ) {
         return ApiResponse.ok(applicationCase.uploadDefaultCover(userId, id, file));
+    }
+
+    @PostMapping("/accounts/{id}/wechat-images")
+    public ApiResponse<WechatImageMaterialResponse> uploadWechatImage(
+            @PathVariable String id,
+            @RequestParam(required = false) String userId,
+            @RequestParam(defaultValue = "content") String usageType,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ApiResponse.ok(WechatImageMaterialResponse.from(applicationCase.uploadWechatImage(userId, id, usageType, file)));
+    }
+
+    @GetMapping("/accounts/{id}/wechat-images")
+    public ApiResponse<List<WechatImageMaterialResponse>> listWechatImages(
+            @PathVariable String id,
+            @RequestParam(required = false) String userId
+    ) {
+        return ApiResponse.ok(applicationCase.listWechatImages(userId, id).stream().map(WechatImageMaterialResponse::from).toList());
+    }
+
+    @PostMapping("/wechat-images/{id}/probe")
+    public ApiResponse<WechatImageMaterialResponse> updateWechatImageProbe(
+            @PathVariable String id,
+            @RequestBody UpdateImageProbeRequest request
+    ) {
+        return ApiResponse.ok(WechatImageMaterialResponse.from(applicationCase.updateWechatImageProbe(id, request.displayStatus(), request.probeMessage())));
+    }
+
+    @DeleteMapping("/wechat-images/{id}")
+    public ApiResponse<Void> deleteWechatImage(@PathVariable String id) {
+        applicationCase.deleteWechatImage(id);
+        return ApiResponse.ok(null);
+    }
+
+    @GetMapping("/wechat-images/{id}/preview")
+    public ResponseEntity<byte[]> previewWechatImage(@PathVariable String id) {
+        WechatDraftPort.MaterialContent content = applicationCase.previewWechatImage(id);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
+                .contentType(MediaType.parseMediaType(content.contentType()))
+                .body(content.bytes());
     }
 
     @PostMapping("/templates")

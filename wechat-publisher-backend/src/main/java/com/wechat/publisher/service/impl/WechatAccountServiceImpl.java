@@ -2,6 +2,7 @@ package com.wechat.publisher.service.impl;
 
 import com.wechat.publisher.adapter.port.WechatDraftPort;
 import com.wechat.publisher.adapter.repository.WechatAccountRepository;
+import com.wechat.publisher.adapter.repository.WechatImageMaterialRepository;
 import com.wechat.publisher.common.model.WechatAccount;
 import com.wechat.publisher.common.util.IdGenerator;
 import com.wechat.publisher.common.util.UserIds;
@@ -20,11 +21,19 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class WechatAccountServiceImpl implements WechatAccountService {
 
+    private static final String DEFAULT_PLACEHOLDER_ACCOUNT_ID = "acc_default";
+
     private final WechatAccountRepository repository;
+    private final WechatImageMaterialRepository imageMaterialRepository;
     private final WechatDraftPort wechatDraftPort;
 
-    public WechatAccountServiceImpl(WechatAccountRepository repository, WechatDraftPort wechatDraftPort) {
+    public WechatAccountServiceImpl(
+            WechatAccountRepository repository,
+            WechatImageMaterialRepository imageMaterialRepository,
+            WechatDraftPort wechatDraftPort
+    ) {
         this.repository = repository;
+        this.imageMaterialRepository = imageMaterialRepository;
         this.wechatDraftPort = wechatDraftPort;
     }
 
@@ -34,16 +43,20 @@ public class WechatAccountServiceImpl implements WechatAccountService {
             throw new IllegalArgumentException("公众号名称不能为空");
         }
         Instant now = Instant.now();
+        Long owner = UserIds.normalize(request.userId());
         WechatAccount existing = request.id() == null || request.id().isBlank()
-                ? null
+                ? repository.findFirstByUserId(owner).orElse(null)
                 : repository.findById(request.id()).orElse(null);
+        if (existing != null && !existing.userId().equals(owner)) {
+            throw new IllegalArgumentException("公众号账号不存在：" + request.id());
+        }
         String id = existing == null ? IdGenerator.next("acc") : existing.id();
         String appSecret = request.appSecret() == null || request.appSecret().isBlank()
                 ? existing == null ? "" : existing.appSecret()
                 : request.appSecret();
         WechatAccount account = new WechatAccount(
                 id,
-                UserIds.normalize(request.userId()),
+                owner,
                 request.name(),
                 request.appId(),
                 appSecret,
@@ -52,17 +65,19 @@ public class WechatAccountServiceImpl implements WechatAccountService {
                 existing == null ? now : existing.createdAt(),
                 now
         );
-        return repository.save(account);
+        WechatAccount saved = repository.save(account);
+        removeDefaultPlaceholderIfRealAccountSaved(saved);
+        return saved;
     }
 
     @Override
     public List<WechatAccount> list() {
-        return repository.findAll();
+        return hideDefaultPlaceholderWhenUserHasRealAccounts(repository.findAll());
     }
 
     @Override
     public List<WechatAccount> list(Long userId) {
-        return repository.findByUserId(normalizeUserId(userId));
+        return hideDefaultPlaceholderWhenUserHasRealAccounts(repository.findByUserId(normalizeUserId(userId)));
     }
 
     @Override
@@ -70,7 +85,7 @@ public class WechatAccountServiceImpl implements WechatAccountService {
         if (id != null && !id.isBlank()) {
             return repository.findById(id).orElseThrow(() -> new IllegalArgumentException("公众号账号不存在：" + id));
         }
-        return repository.findAll().stream()
+        return list().stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("请先保存公众号账号配置"));
     }
@@ -86,7 +101,7 @@ public class WechatAccountServiceImpl implements WechatAccountService {
             }
             return account;
         }
-        return repository.findByUserId(owner).stream()
+        return list(owner).stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("请先保存公众号账号配置"));
     }
@@ -97,6 +112,7 @@ public class WechatAccountServiceImpl implements WechatAccountService {
             throw new IllegalArgumentException("公众号账号 ID 不能为空");
         }
         repository.findById(id).orElseThrow(() -> new IllegalArgumentException("公众号账号不存在：" + id));
+        imageMaterialRepository.deleteByAccountId(id);
         repository.deleteById(id);
     }
 
@@ -132,5 +148,25 @@ public class WechatAccountServiceImpl implements WechatAccountService {
 
     private Long normalizeUserId(Long userId) {
         return UserIds.normalize(userId);
+    }
+
+    private void removeDefaultPlaceholderIfRealAccountSaved(WechatAccount saved) {
+        if (DEFAULT_PLACEHOLDER_ACCOUNT_ID.equals(saved.id())) {
+            return;
+        }
+        repository.findById(DEFAULT_PLACEHOLDER_ACCOUNT_ID)
+                .filter(account -> account.userId().equals(saved.userId()))
+                .ifPresent(account -> repository.deleteById(account.id()));
+    }
+
+    private List<WechatAccount> hideDefaultPlaceholderWhenUserHasRealAccounts(List<WechatAccount> accounts) {
+        boolean hasRealAccount = accounts.stream()
+                .anyMatch(account -> !DEFAULT_PLACEHOLDER_ACCOUNT_ID.equals(account.id()));
+        if (!hasRealAccount) {
+            return accounts;
+        }
+        return accounts.stream()
+                .filter(account -> !DEFAULT_PLACEHOLDER_ACCOUNT_ID.equals(account.id()))
+                .toList();
     }
 }

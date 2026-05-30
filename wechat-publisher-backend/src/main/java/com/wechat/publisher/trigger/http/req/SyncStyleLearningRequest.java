@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 浏览器插件同步公众号文章样式学习结果。
+ * 浏览器插件同步公众号文章样式复制结果。
  */
 public record SyncStyleLearningRequest(
         String title,

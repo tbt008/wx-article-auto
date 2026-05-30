@@ -1,35 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowLeft,
-  Bold,
-  Braces,
-  Code2,
   Copy,
-  Heading1,
-  Heading2,
-  Heading3,
-  HelpCircle,
-  Image,
-  Italic,
-  Link,
-  List,
-  ListChecks,
-  ListOrdered,
   Loader2,
-  Maximize2,
-  Minus,
   Palette,
-  Quote,
   Save,
-  Strikethrough,
-  Table2,
-  Underline,
-  KeyRound,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
+import { Editor } from '@bytemd/react';
+import gfm from '@bytemd/plugin-gfm';
+import gfmLocale from '@bytemd/plugin-gfm/locales/zh_Hans.json';
+import highlight from '@bytemd/plugin-highlight';
+import bytemdLocale from 'bytemd/locales/zh_Hans.json';
+import 'bytemd/dist/index.css';
 import { marked } from 'marked';
 import { apiDelete, apiGet, apiPost } from '../api';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type StyleLearningResult = {
   title: string;
@@ -66,20 +53,20 @@ type StyleLearningRecord = {
   createdAt: string;
 };
 
-type StyleLearningKey = {
-  userId: string;
-  apiKey: string;
-};
-
-type LoginUser = {
-  id?: number;
-  username: string;
+type StyleLearningPageProps = {
+  userId: number;
 };
 
 type ThemeChoice = 'none' | 'learned' | string;
-type MarkdownTool = 'bold' | 'italic' | 'underline' | 'strike' | 'hr' | 'h1' | 'h2' | 'h3' | 'link' | 'quote' | 'inlineCode' | 'codeBlock' | 'braces' | 'image' | 'table' | 'ul' | 'ol' | 'task' | 'help';
 
 type ElementKey = 'body' | 'h1' | 'h2' | 'h3' | 'code' | 'ul' | 'ol' | 'quote' | 'table' | 'image' | 'chart' | 'link';
+type MarkdownBlockType = 'h1' | 'h2' | 'h3' | 'p' | 'quote' | 'ul' | 'ol';
+
+type MarkdownBlock = {
+  type: MarkdownBlockType;
+  html: string;
+  text: string;
+};
 
 type ElementSettings = {
   style: number;
@@ -101,7 +88,7 @@ type SavedStyleSettings = {
   codeHighlight?: boolean;
 };
 
-const sampleMarkdown = `# 公众号样式学习稿
+const sampleMarkdown = `# 公众号样式复制稿
 
 粘贴一篇微信公众号链接，系统会抓取文章内容并提取标题、正文、图片和基础样式线索。
 
@@ -134,9 +121,14 @@ const baseElementSettings: Record<ElementKey, ElementSettings> = {
   link: { style: 0, advanced: false, fontSize: 14, textColor: '#d96b4a', backgroundColor: '#d96b4a', radius: 0, align: 'left', marker: 'underline' },
 };
 
-export function StyleLearningPage() {
+const bytemdPlugins = [
+  gfm({ locale: gfmLocale }),
+  highlight(),
+];
+
+export function StyleLearningPage({ userId }: StyleLearningPageProps) {
   const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('公众号样式学习稿');
+  const [title, setTitle] = useState('公众号样式复制稿');
   const [markdown, setMarkdown] = useState(sampleMarkdown);
   const [sourceHtml, setSourceHtml] = useState('');
   const [profile, setProfile] = useState<Record<string, unknown>>({});
@@ -144,7 +136,7 @@ export function StyleLearningPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [templates, setTemplates] = useState<ArticleTemplate[]>([]);
   const [records, setRecords] = useState<StyleLearningRecord[]>([]);
-  const [apiKey, setApiKey] = useState('');
+  const [deleteRecord, setDeleteRecord] = useState<StyleLearningRecord | null>(null);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>('none');
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState('');
@@ -152,7 +144,6 @@ export function StyleLearningPage() {
   const [leftWidth, setLeftWidth] = useState(300);
   const [middleWidth, setMiddleWidth] = useState(0);
   const gridRef = useRef<HTMLElement>(null);
-  const markdownEditorRef = useRef<HTMLTextAreaElement>(null);
   const copySourceRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -167,17 +158,28 @@ export function StyleLearningPage() {
   useEffect(() => {
     void loadTemplates();
     void loadRecords();
-    void loadApiKey();
-  }, []);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!message) return undefined;
+
+    const timer = window.setTimeout(() => {
+      setMessage((current) => (current === message ? '' : current));
+    }, 3500);
+
+    return () => window.clearTimeout(timer);
+  }, [message]);
 
   const previewHtml = useMemo(() => marked.parse(markdown) as string, [markdown]);
   const primary = typeof profile.primary === 'string' ? profile.primary : '#d86b47';
   const soft = typeof profile.soft === 'string' ? profile.soft : '#fff6ef';
   const cover = typeof profile.cover === 'string' ? profile.cover : assets[0] || '';
+  const visibleRecords = useMemo(() => records.filter(isArticleRecord), [records]);
   const selectedTemplate = templates.find((template) => template.id === themeChoice);
   const rawArticleHtml = useMemo(() => extractRawArticleHtml(sourceHtml, profile), [profile, sourceHtml]);
-  const displayHtml = (themeChoice === 'none' || themeChoice === 'learned') && rawArticleHtml ? rawArticleHtml : previewHtml;
-  const themePreview = useMemo(() => buildThemePreview(displayHtml, themeChoice === 'learned' ? buildLearnedTemplate(title, profile, primary, soft) : selectedTemplate), [displayHtml, profile, primary, selectedTemplate, soft, themeChoice, title]);
+  const editedRawArticleHtml = useMemo(() => mergeMarkdownIntoRawArticle(rawArticleHtml, markdown, title), [markdown, rawArticleHtml, title]);
+  const displayHtml = (themeChoice === 'none' || themeChoice === 'learned') && rawArticleHtml ? editedRawArticleHtml : previewHtml;
+  const themePreview = useMemo(() => buildThemePreview(displayHtml, themeChoice === 'learned' ? buildLearnedTemplate(userId, title, profile, primary, soft) : selectedTemplate), [displayHtml, profile, primary, selectedTemplate, soft, themeChoice, title, userId]);
 
   useEffect(() => {
     function syncDefaultWidths() {
@@ -206,14 +208,14 @@ export function StyleLearningPage() {
     try {
       const result = await apiPost<StyleLearningResult>('/api/style-learning/parse-url', { url: target });
       const nextMarkdown = stripFrontMatter(result.markdown || sampleMarkdown);
-      setTitle(result.title || '公众号样式学习稿');
+      setTitle(result.title || '公众号样式复制稿');
       setMarkdown(nextMarkdown);
       setSourceHtml(result.html || '');
       setProfile(result.styleProfile || {});
       setAssets(result.assets || []);
       setWarnings(result.warnings || []);
       setThemeChoice('learned');
-      setMessage('样式学习完成');
+      setMessage('样式复制完成');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '解析失败');
     } finally {
@@ -223,7 +225,7 @@ export function StyleLearningPage() {
 
   async function loadTemplates() {
     try {
-      setTemplates(await apiGet<ArticleTemplate[]>(templateListPath()));
+      setTemplates(await apiGet<ArticleTemplate[]>(templateListPath(userId)));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '主题加载失败');
     }
@@ -231,24 +233,15 @@ export function StyleLearningPage() {
 
   async function loadRecords() {
     try {
-      setRecords(await apiGet<StyleLearningRecord[]>(`/api/style-learning/records?userId=${encodeURIComponent(currentUserId())}`));
+      setRecords(await apiGet<StyleLearningRecord[]>(`/api/style-learning/records?userId=${encodeURIComponent(userId)}`));
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '学习列表加载失败');
     }
   }
 
-  async function loadApiKey() {
-    try {
-      const value = await apiGet<StyleLearningKey>(`/api/style-learning/api-key?userId=${encodeURIComponent(currentUserId())}`);
-      setApiKey(value.apiKey);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : '密钥加载失败');
-    }
-  }
-
   function applyRecord(record: StyleLearningRecord) {
     setUrl(record.sourceUrl || '');
-    setTitle(record.title || '公众号样式学习稿');
+    setTitle(record.title || '公众号样式复制稿');
     setMarkdown(stripFrontMatter(record.markdown || sampleMarkdown));
     setSourceHtml(record.html || '');
     setProfile(record.styleProfile || {});
@@ -259,26 +252,17 @@ export function StyleLearningPage() {
   }
 
   async function removeRecord(record: StyleLearningRecord) {
-    if (!window.confirm(`确定删除学习记录“${record.title}”吗？`)) return;
     setActionLoading(record.id);
     setMessage('');
     try {
-      await apiDelete(`/api/style-learning/records/${record.id}?userId=${encodeURIComponent(currentUserId())}`);
+      await apiDelete(`/api/style-learning/records/${record.id}?userId=${encodeURIComponent(userId)}`);
       setRecords((prev) => prev.filter((item) => item.id !== record.id));
       setMessage('学习记录已删除');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : '删除学习记录失败');
     } finally {
       setActionLoading('');
-    }
-  }
-
-  async function copyApiKey() {
-    try {
-      await navigator.clipboard.writeText(apiKey);
-      setMessage('已复制插件密钥');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : '复制密钥失败');
+      setDeleteRecord(null);
     }
   }
 
@@ -301,7 +285,7 @@ export function StyleLearningPage() {
     try {
       const plainText = htmlToText(themePreview.html);
       const article = await apiPost<Article>('/api/articles', {
-        userId: currentUserId(),
+        userId,
         title,
         digest: plainText.slice(0, 120),
         markdown: themePreview.html,
@@ -322,12 +306,12 @@ export function StyleLearningPage() {
     setActionLoading('template');
     setMessage('');
     try {
-      const learnedTemplate = buildLearnedTemplate(title, profile, primary, soft);
+      const learnedTemplate = buildLearnedTemplate(userId, title, profile, primary, soft);
       const template = await apiPost<ArticleTemplate>('/api/templates', {
         id: '',
-        userId: currentUserId(),
+        userId,
         name: `${title} 学习主题`,
-        description: url ? `来自样式学习：${url}` : '来自样式学习',
+        description: url ? `来自样式复制：${url}` : '来自样式复制',
         theme: learnedTemplate.theme,
         settings: {
           ...learnedTemplate.settings,
@@ -346,21 +330,6 @@ export function StyleLearningPage() {
     } finally {
       setActionLoading('');
     }
-  }
-
-  function applyMarkdownTool(tool: MarkdownTool) {
-    const editor = markdownEditorRef.current;
-    if (!editor) return;
-
-    const start = editor.selectionStart;
-    const end = editor.selectionEnd;
-    const selected = markdown.slice(start, end);
-    const next = formatMarkdown(markdown, start, end, selected, tool);
-    setMarkdown(next.value);
-    requestAnimationFrame(() => {
-      editor.focus();
-      editor.setSelectionRange(next.selectionStart, next.selectionEnd);
-    });
   }
 
   function resizeColumns(which: 'left' | 'middle', event: ReactPointerEvent<HTMLButtonElement>) {
@@ -410,30 +379,29 @@ export function StyleLearningPage() {
             <h2>学习列表</h2>
             <button type="button" onClick={loadRecords} title="刷新学习列表"><RefreshCw size={15} /></button>
           </div>
-          <div className="pluginKeyBox">
-            <span><KeyRound size={15} />浏览器插件密钥</span>
-            <code>{apiKey || '加载中...'}</code>
-            <button type="button" onClick={copyApiKey} disabled={!apiKey}>复制密钥</button>
-          </div>
           <div className="learningRecordList">
-            {records.map((record) => (
+            {visibleRecords.map((record) => (
               <div key={record.id} className={`learningRecordItem${record.sourceUrl === url && record.title === title ? ' active' : ''}`}>
                 <button type="button" onClick={() => applyRecord(record)}>
-                  <strong>{record.title}</strong>
-                  <span>{formatDateTime(record.createdAt)} · {record.assets?.length || 0} 张图</span>
+                  {recordCover(record) ? <img src={recordCover(record)} alt="" /> : <span className="recordCoverEmpty" aria-hidden="true" />}
+                  <span>
+                    <strong>{record.title}</strong>
+                    <small>{recordDigest(record) || '无摘要'}</small>
+                    <em>{formatDateTime(record.createdAt)} · {record.assets?.length || 0} 张图</em>
+                  </span>
                 </button>
-                <button type="button" className="iconDanger" onClick={() => void removeRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
+                <button type="button" className="iconDanger" onClick={() => setDeleteRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
                   {actionLoading === record.id ? <Loader2 className="spin" size={15} /> : <Trash2 size={15} />}
                 </button>
               </div>
             ))}
-            {records.length === 0 && <p className="emptyState">暂无插件同步记录。打开公众号文章或后台文章列表，点击插件里的“学习样式”。</p>}
+            {visibleRecords.length === 0 && <p className="emptyState">暂无学习记录。</p>}
           </div>
           <label className="stackField">
             <span>我的主题</span>
             <select value={themeChoice} onChange={(event) => setThemeChoice(event.target.value)}>
               <option value="none">无主题，原样展示</option>
-              <option value="learned">当前文章学习样式</option>
+              <option value="learned">当前文章复制样式</option>
               {templates.map((template) => (
                 <option key={template.id} value={template.id}>{template.name}</option>
               ))}
@@ -468,38 +436,21 @@ export function StyleLearningPage() {
             <span>文章标题</span>
             <input value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
-          <div className="markdownToolbar" aria-label="Markdown 编辑工具栏">
-            <button type="button" onClick={() => applyMarkdownTool('bold')} title="加粗"><Bold size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('italic')} title="斜体"><Italic size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('underline')} title="下划线"><Underline size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('strike')} title="删除线"><Strikethrough size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('hr')} title="分割线"><Minus size={14} /></button>
-            <span aria-hidden="true" />
-            <button type="button" onClick={() => applyMarkdownTool('h1')} title="一级标题"><Heading1 size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('h2')} title="二级标题"><Heading2 size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('h3')} title="三级标题"><Heading3 size={14} /></button>
-            <span aria-hidden="true" />
-            <button type="button" onClick={() => applyMarkdownTool('link')} title="链接"><Link size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('quote')} title="引用"><Quote size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('inlineCode')} title="行内代码"><Code2 size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('codeBlock')} title="代码块"><Maximize2 size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('braces')} title="变量占位"><Braces size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('image')} title="图片"><Image size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('table')} title="表格"><Table2 size={14} /></button>
-            <span aria-hidden="true" />
-            <button type="button" onClick={() => applyMarkdownTool('ul')} title="无序列表"><List size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('ol')} title="有序列表"><ListOrdered size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('task')} title="任务列表"><ListChecks size={14} /></button>
-            <button type="button" onClick={() => applyMarkdownTool('help')} title="Markdown 提示"><HelpCircle size={14} /></button>
+          <div className="markdownByteEditor">
+            <Editor
+              value={markdown}
+              plugins={bytemdPlugins}
+              locale={bytemdLocale}
+              mode="split"
+              placeholder="在这里编辑 Markdown，右侧可实时预览排版效果"
+              previewDebounce={120}
+              editorConfig={{
+                lineWrapping: true,
+                spellcheck: false,
+              }}
+              onChange={setMarkdown}
+            />
           </div>
-          <textarea
-            ref={markdownEditorRef}
-            className="markdownSourceEditor"
-            value={markdown}
-            onChange={(event) => setMarkdown(event.target.value)}
-            spellCheck={false}
-            aria-label="Markdown 原文编辑器"
-          />
         </section>
         <button className="columnResizeHandle" onPointerDown={(event) => resizeColumns('middle', event)} aria-label="调整编辑器宽度" />
 
@@ -513,6 +464,18 @@ export function StyleLearningPage() {
         aria-hidden="true"
         dangerouslySetInnerHTML={{ __html: themePreview.html }}
       />
+      <ConfirmDialog
+        open={!!deleteRecord}
+        title="删除学习记录"
+        description={deleteRecord ? `确定删除学习记录“${deleteRecord.title}”吗？删除后不可恢复。` : ''}
+        loading={!!actionLoading && actionLoading === deleteRecord?.id}
+        onOpenChange={(open) => {
+          if (!open) setDeleteRecord(null);
+        }}
+        onConfirm={() => {
+          if (deleteRecord) void removeRecord(deleteRecord);
+        }}
+      />
     </main>
   );
 }
@@ -521,87 +484,32 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
-function formatMarkdown(source: string, start: number, end: number, selected: string, tool: MarkdownTool) {
-  const lineStart = source.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
-  const lineEnd = source.indexOf('\n', end);
-  const blockEnd = lineEnd === -1 ? source.length : lineEnd;
-  const selectedOr = (fallback: string) => selected || fallback;
-  const wrap = (before: string, after: string, fallback: string) => replaceSelection(source, start, end, `${before}${selectedOr(fallback)}${after}`, before.length, selectedOr(fallback).length);
-
-  if (tool === 'bold') return wrap('**', '**', '加粗文字');
-  if (tool === 'italic') return wrap('*', '*', '斜体文字');
-  if (tool === 'underline') return wrap('<u>', '</u>', '下划线文字');
-  if (tool === 'strike') return wrap('~~', '~~', '删除线文字');
-  if (tool === 'inlineCode') return wrap('`', '`', 'code');
-  if (tool === 'link') return wrap('[', '](https://example.com)', '链接文字');
-  if (tool === 'image') return replaceSelection(source, start, end, `![${selectedOr('图片描述')}](https://example.com/image.png)`, 2, selectedOr('图片描述').length);
-  if (tool === 'braces') return wrap('{{', '}}', '变量名');
-  if (tool === 'hr') return insertBlock(source, start, end, '\n---\n');
-  if (tool === 'table') return insertBlock(source, start, end, '\n| 标题 | 内容 |\n| --- | --- |\n| 示例 | 文本 |\n');
-  if (tool === 'codeBlock') return insertBlock(source, start, end, `\n\`\`\`\n${selectedOr('代码内容')}\n\`\`\`\n`);
-  if (tool === 'help') return insertBlock(source, start, end, '\n<!-- 支持 Markdown：# 标题、**加粗**、<u>下划线</u>、> 引用、- 列表、```代码块``` -->\n');
-
-  if (tool === 'h1' || tool === 'h2' || tool === 'h3') {
-    const level = tool === 'h1' ? '# ' : tool === 'h2' ? '## ' : '### ';
-    return replaceLineRange(source, lineStart, blockEnd, selectedOr('标题'), (text) => addLinePrefix(text.replace(/^#{1,6}\s+/gm, ''), level));
-  }
-  if (tool === 'quote') return replaceLineRange(source, lineStart, blockEnd, selectedOr('引用内容'), (text) => addLinePrefix(text.replace(/^>\s?/gm, ''), '> '));
-  if (tool === 'ul') return replaceLineRange(source, lineStart, blockEnd, selectedOr('列表项'), (text) => addLinePrefix(text.replace(/^[-*+]\s+/gm, ''), '- '));
-  if (tool === 'ol') {
-    return replaceLineRange(source, lineStart, blockEnd, selectedOr('列表项'), (text) => text.split('\n').map((line, index) => `${index + 1}. ${line.replace(/^\d+\.\s+/, '')}`).join('\n'));
-  }
-  if (tool === 'task') return replaceLineRange(source, lineStart, blockEnd, selectedOr('待办事项'), (text) => addLinePrefix(text.replace(/^- \[[ x]\]\s+/gm, ''), '- [ ] '));
-
-  return { value: source, selectionStart: start, selectionEnd: end };
+function isArticleRecord(record: StyleLearningRecord) {
+  const title = record.title.trim();
+  if (!title || /^(产品推荐|商品推荐|广告|推广|推荐)$/i.test(title)) return false;
+  return Boolean(record.sourceUrl || record.html || record.markdown);
 }
 
-function replaceSelection(source: string, start: number, end: number, replacement: string, innerOffset: number, innerLength: number) {
-  return {
-    value: `${source.slice(0, start)}${replacement}${source.slice(end)}`,
-    selectionStart: start + innerOffset,
-    selectionEnd: start + innerOffset + innerLength,
-  };
+function recordCover(record: StyleLearningRecord) {
+  const profileCover = typeof record.styleProfile?.cover === 'string' ? record.styleProfile.cover : '';
+  return [profileCover, ...(record.assets || [])].find((asset) => typeof asset === 'string' && asset.trim()) || '';
 }
 
-function insertBlock(source: string, start: number, end: number, block: string) {
-  const replacement = block.startsWith('\n') && start > 0 && source[start - 1] !== '\n' ? block : block.trimStart();
-  return replaceSelection(source, start, end, replacement, replacement.length, 0);
+function recordDigest(record: StyleLearningRecord) {
+  const text = htmlToText(record.html) || stripFrontMatter(record.markdown || '').replace(/[#>*_`[\]()!-]/g, ' ');
+  return text.replace(/\s+/g, ' ').trim().slice(0, 32);
 }
 
-function replaceLineRange(source: string, lineStart: number, blockEnd: number, fallback: string, transform: (text: string) => string) {
-  const current = source.slice(lineStart, blockEnd);
-  const replacement = transform(current.trim() ? current : fallback);
-  return {
-    value: `${source.slice(0, lineStart)}${replacement}${source.slice(blockEnd)}`,
-    selectionStart: lineStart,
-    selectionEnd: lineStart + replacement.length,
-  };
+function templateListPath(userId: number) {
+  return `/api/templates?userId=${encodeURIComponent(userId)}`;
 }
 
-function addLinePrefix(text: string, prefix: string) {
-  return text.split('\n').map((line) => `${prefix}${line}`).join('\n');
-}
-
-function templateListPath() {
-  return `/api/templates?userId=${encodeURIComponent(currentUserId())}`;
-}
-
-function currentUserId() {
-  try {
-    const raw = localStorage.getItem('wechat_theme_user');
-    const user = raw ? JSON.parse(raw) as LoginUser : null;
-    return user?.id || 1;
-  } catch {
-    return 1;
-  }
-}
-
-function buildLearnedTemplate(title: string, profile: Record<string, unknown>, primary: string, soft: string): ArticleTemplate {
+function buildLearnedTemplate(userId: number, title: string, profile: Record<string, unknown>, primary: string, soft: string): ArticleTemplate {
   const elements = buildLearnedElements(profile, primary, soft);
   return {
     id: 'learned-current',
-    userId: currentUserId(),
-    name: `${title} 学习样式`,
+    userId,
+    name: `${title} 复制样式`,
     description: '',
     theme: {
       color: primary,
@@ -675,11 +583,11 @@ function buildHeadingSettings(base: ElementSettings, source: Record<string, unkn
 }
 
 function buildThemePreview(html: string, template?: ArticleTemplate) {
-  if (!template) {
+  if (!template || template.id === 'learned-current') {
     return {
       html: sanitizePreviewHtml(html),
-      label: '原样富文本',
-      className: 'plainArticle',
+      label: template?.id === 'learned-current' ? '公众号原样 DOM' : '原样富文本',
+      className: 'plainArticle rawWechatArticle',
       themed: false,
       style: {} as React.CSSProperties,
     };
@@ -697,7 +605,7 @@ function buildThemePreview(html: string, template?: ArticleTemplate) {
 
   return {
     html: decorateArticleHtml(html),
-    label: template.id === 'learned-current' ? '学习样式' : template.name,
+    label: template.id === 'learned-current' ? '复制样式' : template.name,
     className: `wechatArticle ${articleClassNames(elements)}`,
     themed: true,
     style: {
@@ -730,13 +638,100 @@ function extractRawArticleHtml(sourceHtml: string, profile: Record<string, unkno
   return template.content.querySelector('#js_content')?.innerHTML || sourceHtml;
 }
 
+function mergeMarkdownIntoRawArticle(rawHtml: string, markdownSource: string, fallbackTitle: string) {
+  if (!rawHtml) return marked.parse(markdownSource) as string;
+  const blocks = extractMarkdownBlocks(markdownSource, fallbackTitle);
+  if (blocks.length === 0) return rawHtml;
+
+  const template = document.createElement('template');
+  template.innerHTML = rawHtml;
+  const counters: Record<MarkdownBlockType, number> = { h1: 0, h2: 0, h3: 0, p: 0, quote: 0, ul: 0, ol: 0 };
+
+  for (const type of ['h1', 'h2', 'h3', 'quote', 'ul', 'ol', 'p'] as MarkdownBlockType[]) {
+    const nodes = findEditableRawNodes(template.content, type);
+    const values = blocks.filter((block) => block.type === type);
+    nodes.forEach((node) => {
+      const block = values[counters[type]];
+      if (!block) return;
+      counters[type] += 1;
+      replaceNodeContent(node, block);
+    });
+  }
+
+  return template.innerHTML;
+}
+
+function extractMarkdownBlocks(markdownSource: string, fallbackTitle: string): MarkdownBlock[] {
+  const html = marked.parse(stripExportMeta(markdownSource || '')) as string;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const blocks: MarkdownBlock[] = [];
+
+  template.content.querySelectorAll('h1, h2, h3, p, blockquote, ul, ol').forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    const text = htmlToText(node.innerHTML).trim();
+    if (!text || isExportMetaText(text)) return;
+    const tag = node.tagName.toLowerCase();
+    const type: MarkdownBlockType = tag === 'blockquote' ? 'quote' : tag as MarkdownBlockType;
+    blocks.push({ type, html: node.innerHTML, text });
+  });
+
+  const hasTitle = blocks.some((block) => block.type === 'h1');
+  if (!hasTitle && fallbackTitle.trim()) {
+    blocks.unshift({ type: 'h1', html: escapeHtml(fallbackTitle.trim()), text: fallbackTitle.trim() });
+  }
+
+  return blocks;
+}
+
+function stripExportMeta(source: string) {
+  return stripFrontMatter(source)
+    .split('\n')
+    .filter((line) => !isExportMetaText(line.replace(/^#+\s*/, '').trim()))
+    .join('\n')
+    .trim();
+}
+
+function isExportMetaText(text: string) {
+  return /^(原文链接|发布时间|作者|摘要|封面|来源|标题)\s*[：:]/.test(text.trim());
+}
+
+function findEditableRawNodes(root: DocumentFragment, type: MarkdownBlockType) {
+  const selector = type === 'quote' ? 'blockquote' : type;
+  return Array.from(root.querySelectorAll<HTMLElement>(selector))
+    .filter((node) => !node.closest('mp-common-profile,.wechatProfileCard'))
+    .filter((node) => htmlToText(node.innerHTML).trim().length > 0);
+}
+
+function replaceNodeContent(node: HTMLElement, block: MarkdownBlock) {
+  if (block.type === 'ul' || block.type === 'ol') {
+    node.innerHTML = block.html;
+    return;
+  }
+  const target = findDeepestTextContainer(node);
+  target.innerHTML = block.html;
+}
+
+function findDeepestTextContainer(node: HTMLElement): HTMLElement {
+  const children = Array.from(node.children)
+    .filter((child): child is HTMLElement => child instanceof HTMLElement)
+    .filter((child) => htmlToText(child.innerHTML).trim().length > 0);
+  if (children.length !== 1) return node;
+  const child = children[0];
+  if (['IMG', 'SVG', 'VIDEO', 'AUDIO', 'MP-COMMON-PROFILE'].includes(child.tagName)) return node;
+  return findDeepestTextContainer(child);
+}
+
 function sanitizePreviewHtml(html: string) {
   if (!html) return html;
   const template = document.createElement('template');
   template.innerHTML = html;
-  template.content.querySelectorAll('script, iframe, object, embed, mp-common-profile').forEach((node) => node.remove());
+  template.content.querySelectorAll('script, iframe, object, embed').forEach((node) => node.remove());
+  template.content.querySelectorAll('mp-common-profile').forEach((node) => {
+    node.replaceWith(renderProfileCard(node as HTMLElement));
+  });
   template.content.querySelectorAll('img').forEach((image) => {
-    const source = image.getAttribute('src') || image.getAttribute('data-src') || image.getAttribute('data-original') || '';
+    const source = pickPreviewImageSource(image);
     image.setAttribute('src', normalizePreviewAssetUrl(source));
     image.removeAttribute('data-src');
     image.removeAttribute('data-original');
@@ -747,11 +742,54 @@ function sanitizePreviewHtml(html: string) {
   return template.innerHTML;
 }
 
+function renderProfileCard(profile: HTMLElement) {
+  const card = document.createElement('section');
+  card.className = 'wechatProfileCard';
+  const headimg = profile.getAttribute('data-headimg') || '';
+  const nickname = profile.getAttribute('data-nickname') || '公众号';
+  const signature = profile.getAttribute('data-signature') || '';
+  const alias = profile.getAttribute('data-alias') || '';
+  card.innerHTML = `
+    <div class="wechatProfileCardInner">
+      ${headimg ? `<img src="${escapeAttribute(headimg)}" alt="">` : '<span class="wechatProfileLogo"></span>'}
+      <div>
+        <strong>${escapeHtml(nickname)}</strong>
+        <p>${escapeHtml(signature)}</p>
+        <small>${escapeHtml(alias || '公众号')}</small>
+      </div>
+      <span class="wechatProfileArrow">›</span>
+    </div>
+  `;
+  return card;
+}
+
+function escapeAttribute(value: string) {
+  return escapeHtml(value).replace(/"/g, '&quot;');
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function pickPreviewImageSource(image: HTMLImageElement) {
+  const src = image.getAttribute('src') || '';
+  if (src && !isWechatImagePlaceholder(src)) return src;
+  return image.getAttribute('data-src') || image.getAttribute('data-original') || src;
+}
+
+function isWechatImagePlaceholder(value: string) {
+  const source = value.trim().toLowerCase();
+  return !source || source.startsWith('data:image/svg+xml') || source.includes('wx_img_placeholder') || source.includes('js_img_placeholder');
+}
+
 function normalizePreviewAssetUrl(value: string) {
   if (!value.startsWith('/wechat-exports/')) return value;
   const env = (import.meta as unknown as { env?: Record<string, string> }).env;
-  const apiBase = (env?.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
-  return `${apiBase}${value}`;
+  const apiBase = env?.VITE_API_BASE_URL?.replace(/\/+$/, '');
+  return apiBase ? `${apiBase}${value}` : value;
 }
 
 function decorateArticleHtml(html: string) {

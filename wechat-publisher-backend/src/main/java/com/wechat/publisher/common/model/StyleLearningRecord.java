@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 浏览器插件同步到运营台的公众号样式学习记录。
+ * 浏览器插件同步到运营台的公众号样式复制记录。
  */
 public record StyleLearningRecord(
         String id,

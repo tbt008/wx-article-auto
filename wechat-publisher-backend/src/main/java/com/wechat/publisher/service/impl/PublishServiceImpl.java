@@ -2,7 +2,6 @@ package com.wechat.publisher.service.impl;
 
 import com.wechat.publisher.adapter.port.WechatDraftPort;
 import com.wechat.publisher.adapter.repository.PublishRecordRepository;
-import com.wechat.publisher.common.constant.DefaultWechatCover;
 import com.wechat.publisher.common.model.Article;
 import com.wechat.publisher.common.model.ArticleTemplate;
 import com.wechat.publisher.common.model.PublishRecord;
@@ -49,6 +48,10 @@ public class PublishServiceImpl implements PublishService {
 
     @Override
     public PublishDraftResponse publishDraft(PublishDraftRequest request) {
+        return publishDraft(request, "");
+    }
+
+    private PublishDraftResponse publishDraft(PublishDraftRequest request, String articleId) {
         if (request.title() == null || request.title().isBlank()) {
             throw new IllegalArgumentException("文章标题不能为空");
         }
@@ -70,7 +73,7 @@ public class PublishServiceImpl implements PublishService {
         PublishRecord record = new PublishRecord(
                 IdGenerator.next("pub"),
                 userId,
-                "",
+                articleId == null ? "" : articleId,
                 request.title(),
                 account.id(),
                 template.id(),
@@ -112,8 +115,9 @@ public class PublishServiceImpl implements PublishService {
         Article article = articleService.requireArticle(articleId);
         String accountId = blankToFallback(request.accountId(), article.accountId());
         String templateId = request.templateId();
-        PublishDraftRequest draftRequest = new PublishDraftRequest(String.valueOf(article.userId()), article.title(), article.markdown(), request.contentHtml(), article.digest(), article.author(), accountId, templateId, request.thumbMediaId(), "");
-        PublishDraftResponse response = publishDraft(draftRequest);
+        String thumbMediaId = blankToFallback(request.thumbMediaId(), article.cover());
+        PublishDraftRequest draftRequest = new PublishDraftRequest(String.valueOf(article.userId()), article.title(), article.markdown(), request.contentHtml(), article.digest(), article.author(), accountId, templateId, thumbMediaId, "");
+        PublishDraftResponse response = publishDraft(draftRequest, article.id());
         articleService.markPublished(article);
         return response;
     }
@@ -127,9 +131,23 @@ public class PublishServiceImpl implements PublishService {
 
     private String resolveContentHtml(PublishDraftRequest request) {
         if (request.markdown() != null && !request.markdown().isBlank()) {
+            if (looksLikeHtml(request.markdown())) {
+                return request.markdown();
+            }
             return renderBasicMarkdown(request.markdown());
         }
         throw new IllegalArgumentException("文章正文不能为空");
+    }
+
+    private boolean looksLikeHtml(String content) {
+        return content.contains("<section")
+                || content.contains("<h1")
+                || content.contains("<h2")
+                || content.contains("<p")
+                || content.contains("<blockquote")
+                || content.contains("<ul")
+                || content.contains("<ol")
+                || content.contains("<pre");
     }
 
     private String resolveCoverReference(String requestedThumbMediaId, String accountDefaultThumbMediaId) {
@@ -139,10 +157,7 @@ public class PublishServiceImpl implements PublishService {
         if (accountDefaultThumbMediaId != null && !accountDefaultThumbMediaId.isBlank()) {
             return accountDefaultThumbMediaId;
         }
-        if (!DefaultWechatCover.MEDIA_ID.isBlank()) {
-            return DefaultWechatCover.MEDIA_ID;
-        }
-        return DefaultWechatCover.PUBLIC_URL;
+        throw new IllegalArgumentException("缺少微信封面素材 media_id，请先配置公众号并上传封面图到公众号素材库");
     }
 
     private String renderBasicMarkdown(String markdown) {

@@ -1,0 +1,96 @@
+<h2>排版编辑顶部组件方向</h2>
+<p class="subtitle">先看交互模型，不动线上。你可以点选一个方向，也可以直接说哪里不对。</p>
+
+<div class="cards">
+  <div class="card" data-choice="compact-bar" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="height:260px;background:#f4f7fb;border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 360px;gap:12px;color:#172033;font-family:ui-sans-serif,system-ui;">
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">
+          <div style="height:44px;border-bottom:1px solid #e5edf7;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:800;">
+            <span>Markdown 编辑</span><span style="font-size:12px;color:#667085;">2353 字符</span>
+          </div>
+          <div style="height:64px;border-bottom:1px solid #e5edf7;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fbfdff;">
+            <div style="width:72px;aspect-ratio:16/9;border-radius:6px;background:linear-gradient(135deg,#e8eff8,#c9d7e9);position:relative;"></div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">未命名文章</div>
+              <div style="font-size:12px;color:#69758a;margin-top:4px;">摘要可选 · 封面未设置</div>
+            </div>
+            <button style="height:34px;border:1px solid #cad7e8;background:#fff;border-radius:7px;padding:0 12px;font-weight:800;">文章设置</button>
+          </div>
+          <div style="margin:14px;border:1px solid #d8e2ef;border-radius:8px;height:118px;background:#fff;"></div>
+        </div>
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;overflow:hidden;"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. 紧凑信息栏 + 文章设置弹窗</h3>
+      <p>顶部只保留封面缩略图、标题摘要和一个“文章设置”按钮。点开弹窗上传封面、改标题摘要、保存文章。最不卡，编辑区最大。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="right-drawer" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="height:260px;background:#f4f7fb;border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 300px 360px;gap:12px;color:#172033;font-family:ui-sans-serif,system-ui;">
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">
+          <div style="height:44px;border-bottom:1px solid #e5edf7;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:800;">
+            <span>Markdown 编辑</span><button style="height:30px;border:1px solid #cad7e8;background:#fff;border-radius:7px;padding:0 10px;font-weight:800;">文章设置</button>
+          </div>
+          <div style="margin:14px;border:1px solid #d8e2ef;border-radius:8px;height:174px;background:#fff;"></div>
+        </div>
+        <div style="background:white;border:1px solid #cad7e8;border-radius:8px;box-shadow:0 18px 42px rgba(30,50,82,.12);padding:14px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-weight:900;">文章设置 <span style="font-size:18px;color:#738198;">×</span></div>
+          <div style="aspect-ratio:16/9;border-radius:8px;background:linear-gradient(135deg,#e8eff8,#c9d7e9);display:grid;place-items:center;color:#536174;font-weight:800;">上传封面</div>
+          <div style="height:34px;border:1px solid #cad7e8;border-radius:7px;background:#fbfdff;"></div>
+          <div style="height:72px;border:1px solid #cad7e8;border-radius:7px;background:#fbfdff;"></div>
+          <button style="height:38px;background:#1167f2;color:white;border:0;border-radius:7px;font-weight:900;">保存文章</button>
+        </div>
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. 右侧抽屉式文章设置</h3>
+      <p>编辑区顶部不占高度，文章信息放进右侧抽屉。按钮意图最清楚，也不用拖高度；适合你现在觉得顶部区域累赘的情况。</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="resize-sheet" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div style="height:260px;background:#f4f7fb;border-radius:10px;padding:14px;display:grid;grid-template-columns:1fr 360px;gap:12px;color:#172033;font-family:ui-sans-serif,system-ui;">
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;">
+          <div style="height:44px;border-bottom:1px solid #e5edf7;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:800;">
+            <span>Markdown 编辑</span><span style="font-size:12px;color:#667085;">2353 字符</span>
+          </div>
+          <div style="height:136px;border-bottom:1px solid #e5edf7;padding:12px 14px 18px;background:#fbfdff;position:relative;display:grid;grid-template-columns:112px 1fr 112px;gap:14px;align-items:center;">
+            <div style="aspect-ratio:16/9;border-radius:8px;background:linear-gradient(135deg,#e8eff8,#c9d7e9);"></div>
+            <div style="display:grid;gap:8px;"><div style="height:36px;border:1px solid #cad7e8;border-radius:7px;background:#fff;"></div><div style="height:36px;border:1px solid #cad7e8;border-radius:7px;background:#fff;"></div></div>
+            <div style="display:grid;gap:8px;"><button style="height:36px;border:1px solid #cad7e8;background:#fff;border-radius:7px;font-weight:800;">上传封面</button><button style="height:36px;border:1px solid #cad7e8;background:#fff;border-radius:7px;font-weight:800;">保存文章</button></div>
+            <div style="position:absolute;left:22px;right:22px;bottom:4px;height:12px;border-radius:999px;background:transparent;"><div style="width:104px;height:5px;border-radius:999px;background:#1167f2;margin:4px auto 0;"></div></div>
+          </div>
+          <div style="margin:14px;border:1px solid #d8e2ef;border-radius:8px;height:72px;background:#fff;"></div>
+        </div>
+        <div style="background:white;border:1px solid #d8e2ef;border-radius:8px;"></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. 保留可拖拽设置面板，但重做控件</h3>
+      <p>继续用顶部面板，不过去掉左右按钮，只保留“收起 / 展开”和一条明显拖拽柄。改动小，但仍会占编辑器高度。</p>
+    </div>
+  </div>
+</div>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>我的建议</h4>
+    <ul>
+      <li>优先选 B：按钮意图最明确，不需要拖动高度，卡顿风险最低。</li>
+      <li>如果你想最快落地，选 A：顶部更干净，改造范围也小。</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>建议舍弃</h4>
+    <ul>
+      <li>上下按钮 + 左右按钮同时控制同一块区域，用户会困惑。</li>
+      <li>可拖高度用于文章元信息价值不高，容易和编辑器滚动冲突。</li>
+    </ul>
+  </div>
+</div>

@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const appSource = readFileSync(resolve('src/App.tsx'), 'utf8');
+const styleSource = readFileSync(resolve('src/styles.css'), 'utf8');
+
+assert.match(appSource, /type AppRoute = .*'article-preview'/, 'AppRoute should include article-preview');
+assert.match(appSource, /function ArticlePreviewPage/, 'ArticlePreviewPage should render the standalone preview page');
+assert.match(appSource, /onPreviewArticle/, 'Article library should expose a preview action');
+assert.match(appSource, /上传文章封面/, 'Editor article metadata should include cover upload');
+assert.match(appSource, /uploadArticleCover/, 'Editor cover upload should call the cover material API');
+assert.match(appSource, /hasConfiguredWechatAccount/, 'Cover upload UI should know whether a real WeChat account is configured');
+assert.match(appSource, /请先配置微信公众号，配置后才能上传封面。/, 'Cover upload should clearly ask users to configure a WeChat account first');
+assert.match(appSource, /onConfigureAccount/, 'Cover upload should expose a direct account configuration action');
+assert.match(appSource, /#\/articles\/preview\?articleId=/, 'Preview navigation should use a dedicated article preview route');
+assert.match(appSource, /resolveCoverPreview/, 'Cover preview should distinguish image URLs from media ids');
+assert.match(appSource, /coverPreviewPlaceholder/, 'Cover preview should render a non-broken placeholder for media ids');
+assert.match(appSource, /const defaultWechatCoverPath = ['"]\.\/assets\/default-wechat-cover-wide\.png['"]/, 'Default cover should use a deployment-safe relative asset path');
+assert.match(appSource, /createDefaultDesktopPreviewWidth/, 'Desktop preview should initialize from available screen width');
+assert.doesNotMatch(appSource, /Math\.round\(mobilePreviewWidth \* previewDesktopRatio\)/, 'Switching to desktop preview should not default to a narrow phone-derived width');
+assert.match(appSource, /articleMetaCollapsed/, 'Article metadata panel should have collapse state');
+assert.match(appSource, /articleMetaHeight/, 'Article metadata panel should have adjustable height state');
+assert.match(appSource, /articleMetaResizeHandle/, 'Article metadata panel should render a draggable height handle');
+assert.match(appSource, /onToggleCollapse/, 'Article metadata panel should expose a collapse toggle');
+assert.match(appSource, /articleMetaToggleButton/, 'Article metadata panel should expose one clear collapse toggle');
+assert.doesNotMatch(appSource, /articleMetaHorizontalToggle/, 'Article metadata panel should not expose a conflicting left/right toggle');
+assert.match(appSource, /articleMetaResizeDragging/, 'Article metadata resize should expose a dragging visual state');
+assert.match(appSource, /onResizeEnd/, 'Article metadata resize should clear dragging state on mouseup');
+assert.match(appSource, /articleMetaMinHeight/, 'Article metadata resize should allow dragging close to the collapsed height');
+assert.match(appSource, /articleMetaMaxHeight/, 'Article metadata resize should use a dynamic max height instead of a fixed cap');
+assert.doesNotMatch(appSource, /clamp\(startHeight \+ event\.clientY - startY, 150, 320\)/, 'Article metadata resize should not be fixed to 150-320px');
+assert.match(styleSource, /flex:\s*0 0 var\(--article-meta-height/, 'Article metadata height should not shrink inside the flex editor pane');
+assert.doesNotMatch(styleSource, /\.editorPane \.articleMetaBar \{[\s\S]*max-height:\s*320px/, 'Article metadata panel should not have a fixed 320px CSS max height');
+assert.doesNotMatch(styleSource, /\.editorPane \.articleMetaBar \{[\s\S]*min-height:\s*150px/, 'Article metadata panel should not have a fixed 150px CSS min height');
+assert.match(styleSource, /height:\s*18px;[\s\S]*cursor:\s*row-resize/, 'Article metadata resize handle should provide a larger draggable hit area');
+assert.match(styleSource, /articleMetaResizeHandle::after/, 'Article metadata resize handle should render a visible grip line');

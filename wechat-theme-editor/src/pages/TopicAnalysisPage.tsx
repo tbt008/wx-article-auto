@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BarChart3, CheckCircle2, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 
 type TopicAnalysis = {
   id: string;
@@ -39,6 +40,7 @@ export function TopicAnalysisPage() {
   const [busyId, setBusyId] = useState('');
   const [detailLoading, setDetailLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [deleteReport, setDeleteReport] = useState<TopicAnalysis | null>(null);
   const detailRequestRef = useRef(0);
 
   useEffect(() => {
@@ -111,6 +113,7 @@ export function TopicAnalysisPage() {
       setMessage(error instanceof Error ? error.message : '重新分析失败');
     } finally {
       setBusyId('');
+      setDeleteReport(null);
     }
   }
 
@@ -132,7 +135,7 @@ export function TopicAnalysisPage() {
 
   function useArticle(url: string) {
     window.location.hash = `#/style-learning?url=${encodeURIComponent(url)}`;
-    setMessage('已跳转到样式学习');
+    setMessage('已跳转到样式复制');
   }
 
   return (
@@ -171,7 +174,7 @@ export function TopicAnalysisPage() {
                 <div><h3>{report.keyword}</h3><p>{report.articleCount} 篇文章 · {formatDate(report.createdAt)}</p></div>
                 <span>{report.status === 'COMPLETED' ? '已完成' : report.status}</span>
                 <button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); void rerun(report.id); }}>{busyId === report.id ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}重新分析</button>
-                <button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); void remove(report.id); }}><Trash2 size={16} />删除</button>
+                <button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); setDeleteReport(report); }}><Trash2 size={16} />删除</button>
               </article>
             ))}
           </section>
@@ -204,6 +207,18 @@ export function TopicAnalysisPage() {
           )}
         </aside>
       </section>
+      <ConfirmDialog
+        open={!!deleteReport}
+        title="删除分析报告"
+        description={deleteReport ? `确定删除“${deleteReport.keyword}”的分析报告吗？删除后不可恢复。` : ''}
+        loading={!!busyId && busyId === deleteReport?.id}
+        onOpenChange={(open) => {
+          if (!open) setDeleteReport(null);
+        }}
+        onConfirm={() => {
+          if (deleteReport) void remove(deleteReport.id);
+        }}
+      />
     </main>
   );
 }

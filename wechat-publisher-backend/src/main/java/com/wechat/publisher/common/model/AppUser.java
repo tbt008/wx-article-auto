@@ -7,9 +7,12 @@ import java.time.Instant;
  */
 public record AppUser(
         Long id,
+        String uuid,
         String username,
+        String email,
         String password,
         String displayName,
+        String avatarUrl,
         String role,
         Instant createdAt
 ) {

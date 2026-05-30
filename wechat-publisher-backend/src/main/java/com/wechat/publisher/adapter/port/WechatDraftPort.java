@@ -42,11 +42,48 @@ public interface WechatDraftPort {
     String uploadCoverMaterial(WechatAccount account, InputStream inputStream, String filename, String contentType);
 
     /**
+     * 上传正文图片到微信图文图片接口，返回可写入公众号正文的微信图片 URL。
+     *
+     * @param account     公众号账号
+     * @param inputStream 图片内容
+     * @param filename    文件名
+     * @param contentType MIME 类型
+     * @return 微信正文图片 URL
+     */
+    String uploadContentImage(WechatAccount account, InputStream inputStream, String filename, String contentType);
+
+    /**
+     * 获取微信永久素材图片流，用于网站后台在微信 URL 受限时代理预览。
+     *
+     * @param account 公众号账号
+     * @param mediaId 永久素材 media_id
+     * @return 图片内容和类型
+     */
+    MaterialContent getMaterialContent(WechatAccount account, String mediaId);
+
+    /**
+     * 代理读取微信正文图片 URL，用于微信 URL 在前端直连受限时由服务端中转预览。
+     *
+     * @param imageUrl 微信正文图片 URL
+     * @return 图片内容和类型
+     */
+    MaterialContent getImageUrlContent(String imageUrl);
+
+    /**
      * 草稿提交结果。
      *
      * @param mediaId 微信草稿 media_id
      * @param message 结果说明
      */
     record DraftResult(String mediaId, String message) {
+    }
+
+    /**
+     * 微信永久素材内容。
+     *
+     * @param bytes       素材二进制内容
+     * @param contentType MIME 类型
+     */
+    record MaterialContent(byte[] bytes, String contentType) {
     }
 }

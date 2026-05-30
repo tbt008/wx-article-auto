@@ -46,6 +46,11 @@ public class InMemoryWechatAccountRepository implements WechatAccountRepository 
     }
 
     @Override
+    public Optional<WechatAccount> findFirstByUserId(Long userId) {
+        return findByUserId(userId).stream().findFirst();
+    }
+
+    @Override
     public void deleteById(String id) {
         accounts.remove(id);
     }

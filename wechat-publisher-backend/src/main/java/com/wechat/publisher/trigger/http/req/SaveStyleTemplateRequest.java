@@ -3,7 +3,7 @@ package com.wechat.publisher.trigger.http.req;
 import java.util.Map;
 
 /**
- * 保存样式学习模板请求。
+ * 保存样式复制模板请求。
  */
 public record SaveStyleTemplateRequest(
         String name,

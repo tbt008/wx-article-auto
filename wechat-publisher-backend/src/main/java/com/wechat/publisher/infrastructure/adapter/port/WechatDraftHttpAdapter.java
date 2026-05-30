@@ -10,8 +10,6 @@ import java.net.http.HttpResponse;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,9 +83,85 @@ public class WechatDraftHttpAdapter implements WechatDraftPort {
         requireWechatConfig(account);
         String accessToken = fetchAccessToken(account);
         try {
-            return uploadImageMaterial(inputStream.readAllBytes(), safeFilename(filename), accessToken);
+            return uploadImageMaterial(inputStream.readAllBytes(), safeFilename(filename), contentType, accessToken);
         } catch (IOException exception) {
             throw new IllegalArgumentException("封面图片读取失败：" + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
+    public String uploadContentImage(WechatAccount account, InputStream inputStream, String filename, String contentType) {
+        requireWechatConfig(account);
+        String accessToken = fetchAccessToken(account);
+        try {
+            return uploadBodyImage(inputStream.readAllBytes(), safeFilename(filename), contentType, accessToken);
+        } catch (IOException exception) {
+            throw new IllegalArgumentException("正文图片读取失败：" + exception.getMessage(), exception);
+        }
+    }
+
+    @Override
+    public MaterialContent getMaterialContent(WechatAccount account, String mediaId) {
+        requireWechatConfig(account);
+        if (mediaId == null || mediaId.isBlank()) {
+            throw new IllegalArgumentException("微信素材 media_id 不能为空");
+        }
+        String accessToken = fetchAccessToken(account);
+        Map<String, Object> body = Map.of("media_id", mediaId);
+        HttpRequest request;
+        try {
+            request = HttpRequest.newBuilder(URI.create("https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=%s".formatted(urlEncode(accessToken))))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("Content-Type", "application/json; charset=UTF-8")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body), StandardCharsets.UTF_8))
+                    .build();
+        } catch (Exception exception) {
+            throw new IllegalStateException("微信素材预览请求构建失败：" + exception.getMessage(), exception);
+        }
+        try {
+            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("微信素材预览失败：HTTP " + response.statusCode());
+            }
+            String contentType = response.headers().firstValue("Content-Type").orElse("application/octet-stream");
+            if (!contentType.toLowerCase().startsWith("image/")) {
+                String text = new String(response.body(), StandardCharsets.UTF_8);
+                throw new IllegalStateException("微信素材预览失败：" + text);
+            }
+            return new MaterialContent(response.body(), contentType);
+        } catch (IOException exception) {
+            throw new IllegalStateException("微信素材预览失败：" + exception.getMessage(), exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("微信素材预览请求被中断", exception);
+        }
+    }
+
+    @Override
+    public MaterialContent getImageUrlContent(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank() || !isUrl(imageUrl)) {
+            throw new IllegalArgumentException("微信图片 URL 不合法");
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(imageUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("User-Agent", "Mozilla/5.0 WechatPublisher/1.0")
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException("微信图片 URL 代理预览失败：HTTP " + response.statusCode());
+            }
+            String contentType = response.headers().firstValue("Content-Type").orElse("application/octet-stream");
+            if (!contentType.toLowerCase().startsWith("image/")) {
+                throw new IllegalStateException("微信图片 URL 代理预览失败：返回内容不是图片");
+            }
+            return new MaterialContent(response.body(), contentType);
+        } catch (IOException exception) {
+            throw new IllegalStateException("微信图片 URL 代理预览失败：" + exception.getMessage(), exception);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("微信图片 URL 代理预览请求被中断", exception);
         }
     }
 
@@ -105,10 +179,7 @@ public class WechatDraftHttpAdapter implements WechatDraftPort {
             throw new IllegalArgumentException("缺少封面图片或微信封面素材 thumb_media_id，无法真实推送草稿");
         }
         if (isUrl(thumbMediaId)) {
-            return uploadCoverImage(thumbMediaId, accessToken);
-        }
-        if (isLocalImagePath(thumbMediaId)) {
-            return uploadLocalCoverImage(thumbMediaId, accessToken);
+            throw new IllegalArgumentException("封面必须先上传到公众号素材库，不能在发布时使用网络图片 URL");
         }
         return thumbMediaId;
     }
@@ -117,38 +188,12 @@ public class WechatDraftHttpAdapter implements WechatDraftPort {
         return value.startsWith("http://") || value.startsWith("https://");
     }
 
-    private String uploadCoverImage(String imageUrl, String accessToken) {
-        byte[] imageBytes = downloadImage(imageUrl);
-        return uploadImageMaterial(imageBytes, filenameFromUrl(imageUrl), accessToken);
-    }
-
-    private String uploadLocalCoverImage(String imagePath, String accessToken) {
-        Path path = Path.of(imagePath).toAbsolutePath().normalize();
-        if (!Files.exists(path)) {
-            throw new IllegalArgumentException("默认封面图片不存在：" + path);
-        }
-        try {
-            return uploadImageMaterial(Files.readAllBytes(path), path.getFileName().toString(), accessToken);
-        } catch (IOException exception) {
-            throw new IllegalArgumentException("默认封面图片读取失败：" + path, exception);
-        }
-    }
-
-    private boolean isLocalImagePath(String value) {
-        String lower = value.toLowerCase();
-        return lower.endsWith(".jpg")
-                || lower.endsWith(".jpeg")
-                || lower.endsWith(".png")
-                || lower.endsWith(".gif")
-                || lower.endsWith(".webp");
-    }
-
-    private String uploadImageMaterial(byte[] imageBytes, String filename, String accessToken) {
+    private String uploadImageMaterial(byte[] imageBytes, String filename, String contentType, String accessToken) {
         Map<?, ?> response = postWechatMultipart(
                 "https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=%s&type=image".formatted(accessToken),
                 imageBytes,
                 safeFilename(filename),
-                "image/png",
+                safeContentType(contentType),
                 "微信封面素材上传失败"
         );
         Object mediaId = response == null ? null : response.get("media_id");
@@ -188,11 +233,15 @@ public class WechatDraftHttpAdapter implements WechatDraftPort {
 
     private String uploadBodyImage(String imageUrl, String accessToken) {
         byte[] imageBytes = downloadImage(imageUrl);
+        return uploadBodyImage(imageBytes, filenameFromUrl(imageUrl), "image/png", accessToken);
+    }
+
+    private String uploadBodyImage(byte[] imageBytes, String filename, String contentType, String accessToken) {
         Map<?, ?> response = postWechatMultipart(
                 "https://api.weixin.qq.com/cgi-bin/media/uploadimg?access_token=%s".formatted(accessToken),
                 imageBytes,
-                filenameFromUrl(imageUrl),
-                "image/png",
+                safeFilename(filename),
+                safeContentType(contentType),
                 "正文图片上传微信 CDN 失败"
         );
         Object url = response == null ? null : response.get("url");
@@ -200,6 +249,10 @@ public class WechatDraftHttpAdapter implements WechatDraftPort {
             throw new IllegalStateException("正文图片上传微信 CDN 失败：" + response);
         }
         return String.valueOf(url);
+    }
+
+    private String safeContentType(String contentType) {
+        return contentType == null || contentType.isBlank() ? "image/png" : contentType;
     }
 
     private Map<?, ?> postWechatMultipart(String url, byte[] imageBytes, String filename, String contentType, String failurePrefix) {

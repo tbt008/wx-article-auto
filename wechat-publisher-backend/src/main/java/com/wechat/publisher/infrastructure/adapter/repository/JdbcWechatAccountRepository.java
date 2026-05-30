@@ -52,6 +52,13 @@ public class JdbcWechatAccountRepository implements WechatAccountRepository {
     }
 
     @Override
+    public Optional<WechatAccount> findFirstByUserId(Long userId) {
+        return jdbcTemplate.query("SELECT * FROM wechat_account WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1", this::map, userId)
+                .stream()
+                .findFirst();
+    }
+
+    @Override
     public void deleteById(String id) {
         jdbcTemplate.update("DELETE FROM wechat_account WHERE id = ?", id);
     }

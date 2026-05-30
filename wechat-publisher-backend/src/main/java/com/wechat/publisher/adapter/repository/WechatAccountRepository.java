@@ -34,5 +34,7 @@ public interface WechatAccountRepository {
 
     List<WechatAccount> findByUserId(Long userId);
 
+    Optional<WechatAccount> findFirstByUserId(Long userId);
+
     void deleteById(String id);
 }

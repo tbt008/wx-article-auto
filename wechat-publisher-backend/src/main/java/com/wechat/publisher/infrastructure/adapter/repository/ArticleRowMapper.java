@@ -19,6 +19,7 @@ final class ArticleRowMapper {
                 rs.getString("title"),
                 rs.getString("digest"),
                 rs.getString("markdown"),
+                rs.getString("cover"),
                 rs.getString("status"),
                 rs.getString("author"),
                 rs.getString("template_id"),

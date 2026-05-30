@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 公众号链接解析与样式学习结果。
+ * 公众号链接解析与样式复制结果。
  */
 public record StyleLearningResult(
         String title,

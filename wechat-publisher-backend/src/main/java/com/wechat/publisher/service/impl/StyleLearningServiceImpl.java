@@ -11,6 +11,8 @@ import com.wechat.publisher.service.StyleLearningService;
 import com.wechat.publisher.trigger.http.req.SaveStyleTemplateRequest;
 import com.wechat.publisher.trigger.http.req.SaveTemplateRequest;
 import com.wechat.publisher.trigger.http.req.SyncStyleLearningRequest;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
@@ -35,11 +37,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 /**
- * 公众号链接样式学习服务。真实抓取失败时返回可继续编辑的兜底内容。
+ * 公众号链接样式复制服务。真实抓取失败时返回可继续编辑的兜底内容。
  */
 @Service
 public class StyleLearningServiceImpl implements StyleLearningService {
@@ -120,7 +123,7 @@ public class StyleLearningServiceImpl implements StyleLearningService {
     private StyleLearningResult buildResultFromHtml(String targetUrl, String html, List<String> warnings) {
         String title = extractTitle(html);
         if (title.isBlank()) {
-            title = "公众号样式学习稿";
+            title = "公众号样式复制稿";
             warnings.add("未能识别文章标题，可在编辑区手动调整。");
         }
         List<String> assets = extractAssets(html);
@@ -146,7 +149,7 @@ public class StyleLearningServiceImpl implements StyleLearningService {
         }
         try {
             Process process = new ProcessBuilder(
-                    "npm", "run", "export:wechat", "--", url, "--timeout", "30000"
+                    "npm", "run", "export:wechat", "--", url, "--timeout", "30000", "--no-images"
             )
                     .directory(frontendDir.toFile())
                     .redirectErrorStream(true)
@@ -167,11 +170,9 @@ public class StyleLearningServiceImpl implements StyleLearningService {
             String html = htmlPath.isBlank() ? "" : Files.readString(Path.of(htmlPath), StandardCharsets.UTF_8);
             String outputDir = String.valueOf(payload.getOrDefault("outputDir", ""));
             markdown = stripYamlFrontMatter(markdown);
-            html = localizeExportHtmlAssets(html, outputDir);
-            String title = String.valueOf(payload.getOrDefault("title", "公众号样式学习稿"));
+            String title = String.valueOf(payload.getOrDefault("title", "公众号样式复制稿"));
             List<String> exporterWarnings = toStringList(payload.get("warnings"));
             List<String> assets = toStringList(payload.get("assets"));
-            assets = localizeExportAssetUrls(assets, outputDir);
             String cover = String.valueOf(payload.getOrDefault("cover", ""));
             if (!cover.isBlank() && !assets.contains(cover)) {
                 assets = new ArrayList<>(assets);
@@ -308,19 +309,11 @@ public class StyleLearningServiceImpl implements StyleLearningService {
             styleProfile.putAll(request.styleProfile());
         }
         List<String> assets = mergeAssets(request.assets(), html, styleProfile);
-        Map<String, String> localizedAssets = localizeRemoteAssets(request.title(), request.sourceUrl(), assets);
-        html = replaceAssetUrls(html, localizedAssets);
-        markdown = replaceAssetUrls(markdown, localizedAssets);
-        markdown = normalizeMarkdownImageLines(markdown);
-        assets = assets.stream().map(asset -> localizedAssets.getOrDefault(asset, asset)).toList();
-        replaceProfileAssetUrls(styleProfile, localizedAssets);
         if (!styleProfile.containsKey("primary")) {
             styleProfile.putAll(detectStyleProfile(html, assets));
         }
         styleProfile.putIfAbsent("source", "browser-plugin");
-        if (!localizedAssets.isEmpty()) {
-            styleProfile.put("localizedImageCount", localizedAssets.size());
-        }
+        styleProfile.put("imageHandling", "remote-url");
 
         StyleLearningRecord record = new StyleLearningRecord(
                 IdGenerator.next("slr"),
@@ -368,12 +361,12 @@ public class StyleLearningServiceImpl implements StyleLearningService {
     @Override
     public void deleteRecord(Long userId, String id) {
         if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("样式学习记录 ID 不能为空");
+            throw new IllegalArgumentException("样式复制记录 ID 不能为空");
         }
         Long owner = UserIds.normalize(userId);
         int deleted = jdbcTemplate.update("DELETE FROM style_learning_record WHERE id = ? AND user_id = ?", id, owner);
         if (deleted == 0) {
-            throw new IllegalArgumentException("样式学习记录不存在：" + id);
+            throw new IllegalArgumentException("样式复制记录不存在：" + id);
         }
     }
 
@@ -398,7 +391,7 @@ public class StyleLearningServiceImpl implements StyleLearningService {
 
     private Long resolveUserIdByApiKey(String apiKey) {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalArgumentException("缺少样式学习密钥");
+            throw new IllegalArgumentException("缺少样式复制密钥");
         }
         List<Long> userIds = jdbcTemplate.queryForList(
                 "SELECT user_id FROM style_learning_api_key WHERE api_key = ? LIMIT 1",
@@ -406,7 +399,7 @@ public class StyleLearningServiceImpl implements StyleLearningService {
                 apiKey.trim()
         );
         if (userIds.isEmpty()) {
-            throw new IllegalArgumentException("样式学习密钥无效");
+            throw new IllegalArgumentException("样式复制密钥无效");
         }
         return userIds.get(0);
     }
@@ -466,6 +459,9 @@ public class StyleLearningServiceImpl implements StyleLearningService {
                 if (response.statusCode() >= 400 || response.body() == null || response.body().length == 0) {
                     continue;
                 }
+                if (isWechatBlockedPlaceholder(response.body())) {
+                    continue;
+                }
                 String extension = imageExtension(asset, response.headers().firstValue("Content-Type").orElse(""));
                 String filename = hash(asset) + extension;
                 Path target = assetDir.resolve(filename);
@@ -477,6 +473,23 @@ public class StyleLearningServiceImpl implements StyleLearningService {
             }
         }
         return localized;
+    }
+
+    private boolean isWechatBlockedPlaceholder(byte[] imageBytes) {
+        if (imageBytes == null || imageBytes.length == 0 || imageBytes.length > 20_000) {
+            return false;
+        }
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(imageBytes));
+            if (image == null) {
+                return false;
+            }
+            int width = image.getWidth();
+            int height = image.getHeight();
+            return width >= 600 && height > 0 && height <= 160 && width / (double) height >= 6.0;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private String replaceAssetUrls(String content, Map<String, String> replacements) {
@@ -534,6 +547,11 @@ public class StyleLearningServiceImpl implements StyleLearningService {
         if (type.contains("gif")) return ".gif";
         if (type.contains("svg")) return ".svg";
         if (type.contains("jpeg") || type.contains("jpg")) return ".jpg";
+        String lowerUrl = url == null ? "" : url.toLowerCase();
+        if (lowerUrl.contains("wx_fmt=gif") || lowerUrl.contains("tp=gif") || lowerUrl.contains("format=gif")) return ".gif";
+        if (lowerUrl.contains("wx_fmt=webp") || lowerUrl.contains("tp=webp") || lowerUrl.contains("format=webp")) return ".webp";
+        if (lowerUrl.contains("wx_fmt=png") || lowerUrl.contains("format=png")) return ".png";
+        if (lowerUrl.contains("wx_fmt=jpg") || lowerUrl.contains("wx_fmt=jpeg") || lowerUrl.contains("format=jpg") || lowerUrl.contains("format=jpeg")) return ".jpg";
         String path = URI.create(url).getPath().toLowerCase();
         for (String extension : List.of(".png", ".webp", ".gif", ".svg", ".jpg", ".jpeg")) {
             if (path.endsWith(extension)) {

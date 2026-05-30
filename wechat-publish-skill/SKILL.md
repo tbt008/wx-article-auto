@@ -1,39 +1,77 @@
 ---
-name: wechat-draft-publisher
-description: Publish AI-written Markdown articles to a WeChat Official Account draft box through the local/remote Java backend.
+name: wechat-auto-publisher
+description: Automatically upload a local Markdown article to the WeChat publisher website, select the user's configured Official Account and default color/template, and publish it to the WeChat Official Account draft box. Use when the user says they wrote a local article and wants Codex to publish, auto publish, upload to the website, send to WeChat draft, or complete the whole article publishing flow.
+metadata:
+  short-description: Upload and publish local Markdown to WeChat draft
 ---
 
-# WeChat Draft Publisher
+# WeChat Auto Publisher
 
-Use this skill when the user asks the Agent to list website-stored articles or publish one of those articles to a WeChat Official Account draft box.
+Use this skill when a user has a local Markdown article and wants the agent to publish it through the WeChat publisher website.
 
-## Required Runtime
+## Service
 
-- Node.js 18+
-- The Java backend from this workspace running and reachable, default `http://localhost:8080`
-- At least one WeChat account and one layout template saved in the web app, or pass `accountId` / `templateId`
+- Web config UI: `http://124.223.52.8:8001/#/`
+- Default API backend: `http://124.223.52.8:8080`
+- Local session cache: `~/.codex/wechat-publisher.json`
+- Script: `publish-wechat-draft.mjs` in this skill directory
 
-## Command
+## Required User Setup
+
+Before the first automated publish, the user must have an account on the website and a configured WeChat Official Account:
+
+1. Open `http://124.223.52.8:8001/#/`.
+2. Register if needed, then log in.
+3. Configure Official Account name, AppID, AppSecret, author, and cover/default `thumb_media_id` if available.
+4. Save at least one color/template. If a default template exists, the skill uses it automatically.
+
+If setup is incomplete, stop and tell the user exactly what is missing. Do not invent AppID/AppSecret or publish without an account/template.
+
+## Commands
+
+Run from this skill directory:
 
 ```bash
-node publish-wechat-draft.mjs list
-node publish-wechat-draft.mjs publish --article-id art_xxx
+node publish-wechat-draft.mjs register --username USER --password PASS --display-name NAME
+node publish-wechat-draft.mjs login --username USER --password PASS
+node publish-wechat-draft.mjs setup-check
+node publish-wechat-draft.mjs auto-publish --file /absolute/path/article.md
 ```
 
-Optional flags:
+Useful options:
 
-- `--backend http://localhost:8080`
-- `--backend http://localhost:8080`
-- `--keyword "关键词"`
-- `--account-id acc_xxx`
-- `--template-id tpl_xxx`
-- `--thumb-media-id media_xxx`
+```bash
+--backend http://host:port
+--user-id 123
+--account-id acc_xxx
+--template-id tpl_xxx
+--thumb-media-id media_xxx
+--title "文章标题"
+--digest "摘要"
+--author "作者"
+```
 
 ## Workflow
 
-1. Run `list` to inspect articles stored in the website database.
-2. Ask the user to confirm the target article if multiple candidates match.
-3. Run `publish --article-id ...`.
-3. Report the returned `media_id` and whether the backend used mock mode.
+1. If there is no cached session, ask for the website username/password or tell the user to register/log in at the web UI first.
+2. Run `login` or `register`; the response contains the user's unique `id`, cached as `userId`.
+3. Run `setup-check`.
+4. If `setup-check.ready` is false, direct the user to the web UI and list `missing`.
+5. Run `auto-publish --file ...` for local Markdown. It uploads the article to `/api/articles`, selects the first account and default template for the user, then calls `/api/agent/articles/{id}/publish`.
+6. Report the saved article id, selected account/template names, publish status, `recordId`, and `mediaId`.
 
-If the result says mock mode, configure AppID/AppSecret and `thumb_media_id` in the web app, then retry.
+For an article already stored on the website:
+
+```bash
+node publish-wechat-draft.mjs list --keyword "关键词"
+node publish-wechat-draft.mjs publish --article-id art_xxx
+```
+
+Ask the user to choose when multiple matching articles are plausible.
+
+## Behavior Notes
+
+- The script derives the title from the first Markdown `# Heading`; otherwise it uses the filename.
+- The script derives a short digest from the article text unless `--digest` is passed.
+- The backend applies the selected template/color while publishing if no `--content-html` is passed.
+- A successful publish means the backend returned a WeChat draft `mediaId`; the draft still needs any final manual review inside the WeChat Official Account platform if the user's process requires it.
