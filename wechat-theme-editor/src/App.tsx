@@ -1,6 +1,28 @@
 import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BookOpenText, Camera, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, Eye, EyeOff, FileCode2, Image, LayoutDashboard, Library, Link2, List, ListOrdered, Loader2, LogIn, LogOut, Monitor, Palette, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pilcrow, Plus, Quote, RefreshCw, Save, Search, Send, Settings, Smartphone, Star, Table2, Trash2, Type, User } from 'lucide-react';
-import { Button, Card, Col, Empty, List as AntList, Progress, Row, Skeleton, Space, Statistic, Tag, Typography } from 'antd';
+import {
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Empty,
+  Grid,
+  Input,
+  List as ArcoList,
+  Message,
+  Modal,
+  Progress,
+  Select,
+  Skeleton,
+  Slider as ArcoSlider,
+  Space,
+  Statistic,
+  Switch,
+  Tabs,
+  Tag,
+  Typography,
+  Upload,
+} from '@arco-design/web-react';
 import { Editor } from '@bytemd/react';
 import type { BytemdEditorContext, BytemdPlugin } from 'bytemd';
 import * as echarts from 'echarts';
@@ -12,11 +34,13 @@ import bytemdLocale from 'bytemd/locales/zh_Hans.json';
 import 'bytemd/dist/index.css';
 import { marked } from 'marked';
 import TurndownService from 'turndown';
-import * as Dialog from '@radix-ui/react-dialog';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import * as Tabs from '@radix-ui/react-tabs';
 import { apiDelete, apiGet, apiPost, apiPostForm, assetUrl, getAnnouncements, getApiErrorMessage, type SystemAnnouncement } from './api';
 import { ConfirmDialog } from './components/ConfirmDialog';
+
+const { Row, Col } = Grid;
+const { Title, Text, Paragraph } = Typography;
+const { Option } = Select;
+const TabPane = Tabs.TabPane;
 
 const StyleLearningPage = lazy(() => import('./pages/StyleLearningPage').then((module) => ({ default: module.StyleLearningPage })));
 const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage').then((module) => ({ default: module.AnnouncementsPage })));
@@ -583,6 +607,7 @@ export function App() {
   useEffect(() => {
     if (appRoute !== 'editor') {
       setSelectionBox(null);
+      setSaveThemeOpen(false);
     }
   }, [appRoute]);
 
@@ -2059,26 +2084,20 @@ export function App() {
             </button>
             )}
             {user ? (
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <button className="avatarButton" type="button" aria-label="打开个人菜单">
-                    {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <span>{profileInitial}</span>}
-                  </button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content className="userDropdown" align="end" sideOffset={10}>
+              <Dropdown
+                position="br"
+                droplist={(
+                  <div className="userDropdown">
                     <strong>{user.displayName || user.email || user.username}</strong>
-                    <DropdownMenu.Item asChild>
-                      <button type="button" onClick={() => {
-                      navigateTo('#/profile');
-                    }}><User size={16} />个人主页</button>
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item asChild>
-                      <button type="button" onClick={logout}><LogOut size={16} />退出登录</button>
-                    </DropdownMenu.Item>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
+                    <button type="button" onClick={() => navigateTo('#/profile')}><User size={16} />个人主页</button>
+                    <button type="button" onClick={logout}><LogOut size={16} />退出登录</button>
+                  </div>
+                )}
+              >
+                <button className="avatarButton" type="button" aria-label="打开个人菜单">
+                  {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <span>{profileInitial}</span>}
+                </button>
+              </Dropdown>
             ) : (
               <button className="loginNavButton" onClick={() => openLoginPage()}><LogIn size={16} />登录</button>
             )}
@@ -2172,7 +2191,7 @@ function StyleConfigurator({
                       <>
                         <label className="checkRow">
                           <span>下划线</span>
-                          <input type="checkbox" checked={settings.marker === 'underline'} onChange={(event) => onChange({ marker: event.target.checked ? 'underline' : 'none' })} />
+                        <Switch checked={settings.marker === 'underline'} onChange={(checked) => onChange({ marker: checked ? 'underline' : 'none' })} />
                           <b>显示下划线</b>
                         </label>
                         <ColorInput label="线颜色" value={settings.backgroundColor} onChange={(value) => onChange({ backgroundColor: value })} />
@@ -2190,7 +2209,7 @@ function StyleConfigurator({
                     {element === 'code' && (
                       <label className="checkRow">
                         <span>语法高亮</span>
-                        <input type="checkbox" checked={codeHighlight} onChange={(event) => setCodeHighlight(event.target.checked)} />
+                        <Switch checked={codeHighlight} onChange={setCodeHighlight} />
                         <b>{codeHighlight ? '彩色高亮' : '纯色代码'}</b>
                       </label>
                     )}
@@ -2317,11 +2336,11 @@ function DashboardPage({
           <Col xs={24} xl={17}>
             <Space direction="vertical" size={20} className="dashboardComponentStack">
               <Card className="dashboardAntHero" bordered={false}>
-                <Row gutter={[16, 16]} align="middle" justify="space-between">
+                <Row gutter={[16, 16]} align="center" justify="space-between">
                   <Col>
-                    <Typography.Text type="secondary">今日最短路径</Typography.Text>
-                    <Typography.Title level={2}>公众号运营资产总览</Typography.Title>
-                    <Typography.Paragraph>从内容编辑、主题排版，到推送公众号草稿箱。</Typography.Paragraph>
+                    <Text type="secondary">今日最短路径</Text>
+                    <Title heading={2}>公众号运营资产总览</Title>
+                    <Paragraph>从内容编辑、主题排版，到推送公众号草稿箱。</Paragraph>
                   </Col>
                   <Col>
                     <Button type="primary" size="large" icon={<Plus size={16} />} onClick={() => onNavigate('#/editor')}>新建文章</Button>
@@ -2335,7 +2354,7 @@ function DashboardPage({
                     <Card className="dashboardMetricComponent" hoverable onClick={() => onNavigate(card.action)}>
                       <Space direction="vertical" size={12}>
                         <Tag color={card.color} icon={card.icon}>{card.trend}</Tag>
-                        <Statistic title={card.label} value={card.value} valueStyle={{ color: '#1f2937' }} />
+                        <Statistic title={card.label} value={card.value} />
                       </Space>
                     </Card>
                   </Col>
@@ -2344,10 +2363,10 @@ function DashboardPage({
 
               <Card
                 className="dashboardChartComponent"
-                title={<Space direction="vertical" size={0}><Typography.Text type="secondary">内容生产情况</Typography.Text><Typography.Title level={3}>{articleCount.toLocaleString('zh-CN')} 篇内容资产</Typography.Title></Space>}
+                title={<Space direction="vertical" size={0}><Text type="secondary">内容生产情况</Text><Title heading={3}>{articleCount.toLocaleString('zh-CN')} 篇内容资产</Title></Space>}
                 extra={<Button onClick={() => onNavigate('#/articles')}>打开文章库</Button>}
               >
-                {loading && !articleCount ? <Skeleton active paragraph={{ rows: 6 }} /> : <ProductionChart labels={chartLabels} values={productionChartValues} currentValue={articleCount} />}
+                {loading && !articleCount ? <Skeleton animation text={{ rows: 6 }} /> : <ProductionChart labels={chartLabels} values={productionChartValues} currentValue={articleCount} />}
               </Card>
             </Space>
           </Col>
@@ -2355,24 +2374,24 @@ function DashboardPage({
           <Col xs={24} xl={7}>
             <Space direction="vertical" size={20} className="dashboardComponentStack">
               <Card className="dashboardAntHero dashboardAntHeroSide" bordered={false}>
-                <Typography.Text type="secondary">发布配置</Typography.Text>
-                <Typography.Title level={2}>账号与发布状态</Typography.Title>
-                <Typography.Paragraph>{accountCount > 0 ? '公众号账号已配置，可继续推送草稿。' : '先配置公众号账号，发布链路才完整。'}</Typography.Paragraph>
+                <Text type="secondary">发布配置</Text>
+                <Title heading={2}>账号与发布状态</Title>
+                <Paragraph>{accountCount > 0 ? '公众号账号已配置，可继续推送草稿。' : '先配置公众号账号，发布链路才完整。'}</Paragraph>
                 <Button type="primary" icon={<Plus size={16} />} onClick={() => onNavigate('#/accounts')}>配置账号</Button>
               </Card>
 
               <Card className="dashboardReadinessComponent">
-                <Row align="middle" justify="space-between">
+                <Row align="center" justify="space-between">
                   <Col>
                     <Statistic title="就绪度" value={readyScore} suffix="%" />
                   </Col>
                   <Col>
-                    <Progress type="circle" percent={readyScore} size={78} strokeColor="#49c5a8" />
+                    <Progress type="circle" percent={readyScore} width={78} color="#49c5a8" />
                   </Col>
                 </Row>
-                <Typography.Title level={4}>{primaryAccount?.name || '还没有公众号配置'}</Typography.Title>
-                <Typography.Paragraph>{primaryAccount?.appId || '配置 AppID/AppSecret 后即可自动推送草稿箱'}</Typography.Paragraph>
-                <Typography.Text type="secondary">{new Date().toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })}</Typography.Text>
+                <Title heading={4}>{primaryAccount?.name || '还没有公众号配置'}</Title>
+                <Paragraph>{primaryAccount?.appId || '配置 AppID/AppSecret 后即可自动推送草稿箱'}</Paragraph>
+                <Text type="secondary">{new Date().toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })}</Text>
               </Card>
 
               <Row gutter={[12, 12]}>
@@ -2381,23 +2400,23 @@ function DashboardPage({
                     <Card className="dashboardMiniComponent" hoverable onClick={() => onNavigate(card.hash)}>
                       <Tag color={card.color} icon={card.icon}>{card.label}</Tag>
                       <Statistic value={card.value} />
-                      <Typography.Text type="secondary">{card.sub}</Typography.Text>
+                      <Text type="secondary">{card.sub}</Text>
                     </Card>
                   </Col>
                 ))}
               </Row>
 
-              <Card className="dashboardRecentComponent" title="最近文章" extra={<Button type="link" onClick={() => onNavigate('#/articles')}>查看全部</Button>}>
-                <AntList
+              <Card className="dashboardRecentComponent" title="最近文章" extra={<Button type="text" onClick={() => onNavigate('#/articles')}>查看全部</Button>}>
+                <ArcoList
                   dataSource={articles.slice(0, 4)}
-                  locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无暂存文章" /> }}
-                  renderItem={(article) => (
-                    <AntList.Item onClick={() => onLoadArticle(article)} className="dashboardRecentItem">
-                      <AntList.Item.Meta
+                  noDataElement={<Empty description="暂无暂存文章" />}
+                  render={(article) => (
+                    <ArcoList.Item onClick={() => onLoadArticle(article)} className="dashboardRecentItem">
+                      <ArcoList.Item.Meta
                         title={article.title || '未命名文章'}
-                        description={<Space size={6}><Tag>{articleStatusText(article.status)}</Tag><Typography.Text type="secondary">{formatDate(article.updatedAt)}</Typography.Text></Space>}
+                        description={<Space size={6}><Tag>{articleStatusText(article.status)}</Tag><Text type="secondary">{formatDate(article.updatedAt)}</Text></Space>}
                       />
-                    </AntList.Item>
+                    </ArcoList.Item>
                   )}
                 />
               </Card>
@@ -2663,27 +2682,27 @@ function ArticleLibraryPage({
         ))}
       </div>
       <div className="articleLibraryToolbar">
-        <select value={statusFilter} onChange={(event) => {
-          setStatusFilter(event.target.value);
+        <Select value={statusFilter} onChange={(value) => {
+          setStatusFilter(value);
           setPage(1);
         }} aria-label="按状态筛选">
-          <option value="all">全部状态</option>
-          <option value="DRAFT">草稿</option>
-          <option value="PUBLISHED">已发布</option>
-          <option value="SUCCESS">成功</option>
-          <option value="FAILED">失败</option>
-        </select>
-        <select value={templateFilter} onChange={(event) => {
-          setTemplateFilter(event.target.value);
+          <Option value="all">全部状态</Option>
+          <Option value="DRAFT">草稿</Option>
+          <Option value="PUBLISHED">已发布</Option>
+          <Option value="SUCCESS">成功</Option>
+          <Option value="FAILED">失败</Option>
+        </Select>
+        <Select value={templateFilter} onChange={(value) => {
+          setTemplateFilter(value);
           setPage(1);
         }} aria-label="按模板筛选">
-          <option value="all">全部模板</option>
-          {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-        </select>
+          <Option value="all">全部模板</Option>
+          {templates.map((template) => <Option key={template.id} value={template.id}>{template.name}</Option>)}
+        </Select>
         <label className="articleLibrarySearch">
           <Search size={18} />
-          <input value={keyword} onChange={(event) => {
-            setKeyword(event.target.value);
+          <Input value={keyword} onChange={(value) => {
+            setKeyword(value);
             setPage(1);
           }} placeholder="搜索文章标题、摘要、作者" />
         </label>
@@ -2696,7 +2715,7 @@ function ArticleLibraryPage({
       {publishMessage && <div className="inlineNotice">{publishMessage}</div>}
       <div className="articleLibraryTable">
         <div className="articleLibraryHead">
-          <span><input type="checkbox" aria-label="选择全部文章" /></span>
+          <span><Checkbox aria-label="选择全部文章" /></span>
           <span>文章信息</span>
           <span>状态</span>
           <span>模板</span>
@@ -2709,7 +2728,7 @@ function ArticleLibraryPage({
           const accountId = article.accountId || selectedAccountId;
           return (
             <article key={article.id} className="articleLibraryRow">
-              <span><input type="checkbox" aria-label={`选择${article.title || '文章'}`} /></span>
+              <span><Checkbox aria-label={`选择${article.title || '文章'}`} /></span>
               <div className="articleTitleCell">
                 {coverPreviewSrc(article.cover) ? (
                   <img src={coverPreviewSrc(article.cover)} alt={`${article.title || '文章'}封面`} />
@@ -2746,9 +2765,9 @@ function ArticleLibraryPage({
           {totalPages > 6 && <span>...</span>}
           {totalPages > 5 && <button type="button" className={currentPage === totalPages ? 'active' : ''} onClick={() => setPage(totalPages)}>{totalPages}</button>}
           <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>›</button>
-          <select value={pageSize} aria-label="每页条数" disabled>
-            <option value={10}>10 条/页</option>
-          </select>
+          <Select value={pageSize} aria-label="每页条数" disabled>
+            <Option value={10}>10 条/页</Option>
+          </Select>
         </div>
       </div>
     </section>
@@ -2820,23 +2839,22 @@ function ArticleMetaBar({
           <div className="articleMetaFields">
             <label>
               <span>标题</span>
-              <input value={meta.title} onChange={(event) => onMetaChange({ ...meta, title: event.target.value })} placeholder="请输入文章标题" />
+              <Input value={meta.title} onChange={(value) => onMetaChange({ ...meta, title: value })} placeholder="请输入文章标题" />
             </label>
             <label>
               <span>摘要</span>
-              <input value={meta.digest} onChange={(event) => onMetaChange({ ...meta, digest: event.target.value })} placeholder="用于公众号摘要，可选" />
+              <Input value={meta.digest} onChange={(value) => onMetaChange({ ...meta, digest: value })} placeholder="用于公众号摘要，可选" />
             </label>
           </div>
           <div className="articleMetaActions">
             {hasConfiguredWechatAccount ? (
-              <label className={`uploadButton${uploading ? ' disabled' : ''}`}>
+              <ArcoUploadButton
+                className={`uploadButton${uploading ? ' disabled' : ''}`}
+                disabled={uploading}
+                onSelect={onUploadCover}
+              >
                 {uploading ? <Loader2 className="spin" size={16} /> : <Image size={16} />}上传封面
-                <input type="file" accept="image/*" disabled={uploading} onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onUploadCover(file);
-                  event.currentTarget.value = '';
-                }} />
-              </label>
+              </ArcoUploadButton>
             ) : (
               <button type="button" className="secondaryWide" onClick={onConfigureAccount}>
                 <Settings size={16} />配置公众号
@@ -2942,7 +2960,7 @@ function TemplateCenterPage({
   return (
     <section className="managementPage">
       <div className="toolbarPanel">
-        <input value={templateName} onChange={(event) => onTemplateNameChange(event.target.value)} placeholder="模板名称" />
+        <Input value={templateName} onChange={onTemplateNameChange} placeholder="模板名称" />
       </div>
       <div className="templateCards">
         {loading && templates.length === 0 ? <ContentSkeleton variant="cards" rows={6} /> : templates.map((template) => {
@@ -3029,7 +3047,7 @@ function AccountSettingsPage({
   return (
     <section className="accountPage">
       <section className="accountFormPanel">
-        <label className="stackField">公众号名称<input value={accountForm.name} onChange={(event) => onAccountFormChange({ ...accountForm, name: event.target.value })} /></label>
+        <label className="stackField">公众号名称<Input value={accountForm.name} onChange={(value) => onAccountFormChange({ ...accountForm, name: value })} /></label>
         <SensitiveInput
           label="AppID"
           value={accountForm.appId}
@@ -3046,7 +3064,7 @@ function AccountSettingsPage({
           onToggle={() => toggleSecret('accountAppSecret')}
           onChange={(value) => onAccountFormChange({ ...accountForm, appSecret: value })}
         />
-        <label className="stackField">默认作者<input value={accountForm.author} onChange={(event) => onAccountFormChange({ ...accountForm, author: event.target.value })} /></label>
+        <label className="stackField">默认作者<Input value={accountForm.author} onChange={(value) => onAccountFormChange({ ...accountForm, author: value })} /></label>
         <figure className="coverPreview accountCoverPreview">
           {coverPreviewSrc(accountForm.defaultThumbMediaId) ? (
             <img src={coverPreviewSrc(accountForm.defaultThumbMediaId)} alt="默认封面" />
@@ -3055,12 +3073,13 @@ function AccountSettingsPage({
           )}
           <figcaption>{accountForm.defaultThumbMediaId ? '当前封面素材已配置' : '请上传公众号素材库封面'}</figcaption>
         </figure>
-        <label className="stackField">上传默认封面到公众号素材库<input type="file" accept="image/*" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) onUploadCover(file);
-          event.currentTarget.value = '';
-        }} /></label>
-        <label className="stackField">封面素材 media_id<input placeholder="上传封面后自动写入，或粘贴公众号素材 media_id" value={accountForm.defaultThumbMediaId} onChange={(event) => onAccountFormChange({ ...accountForm, defaultThumbMediaId: event.target.value })} /></label>
+        <div className="stackField">
+          上传默认封面到公众号素材库
+          <ArcoUploadButton className="uploadButton" onSelect={onUploadCover}>
+            <Image size={16} />选择封面图片
+          </ArcoUploadButton>
+        </div>
+        <label className="stackField">封面素材 media_id<Input placeholder="上传封面后自动写入，或粘贴公众号素材 media_id" value={accountForm.defaultThumbMediaId} onChange={(value) => onAccountFormChange({ ...accountForm, defaultThumbMediaId: value })} /></label>
         <div className="formActions">
           <button className="primaryWide" onClick={onSaveAccount} disabled={savingAction === 'account'}>{savingAction === 'account' ? <Loader2 className="spin" size={17} /> : <Save size={17} />}保存公众号配置</button>
         </div>
@@ -3071,22 +3090,18 @@ function AccountSettingsPage({
           </div>
           {selectedAccountId ? (
             <div className="imageUploadActions">
-              <label>
+              <ArcoUploadButton
+                disabled={!!imageAction}
+                onSelect={(file) => onUploadWechatImage(file, 'content')}
+              >
                 {imageAction === 'content' ? <Loader2 className="spin" size={16} /> : <Image size={16} />}上传正文图
-                <input type="file" accept="image/*" disabled={!!imageAction} onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onUploadWechatImage(file, 'content');
-                  event.currentTarget.value = '';
-                }} />
-              </label>
-              <label>
+              </ArcoUploadButton>
+              <ArcoUploadButton
+                disabled={!!imageAction}
+                onSelect={(file) => onUploadWechatImage(file, 'cover')}
+              >
                 {imageAction === 'cover' ? <Loader2 className="spin" size={16} /> : <Image size={16} />}上传封面图
-                <input type="file" accept="image/*" disabled={!!imageAction} onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onUploadWechatImage(file, 'cover');
-                  event.currentTarget.value = '';
-                }} />
-              </label>
+              </ArcoUploadButton>
             </div>
           ) : (
             <button type="button" className="secondaryWide" onClick={onConfigureAccount}>
@@ -3213,7 +3228,7 @@ function MaterialsLibraryPage({
         </div>
         <label className="materialsSearch">
           <Search size={16} />
-          <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="搜索文件名、media_id、URL 或哈希" />
+          <Input value={keyword} onChange={setKeyword} placeholder="搜索文件名、media_id、URL 或哈希" />
         </label>
       </div>
 
@@ -3286,6 +3301,36 @@ function WechatImageCard({ material, deleting, onProbe, onDelete }: { material: 
         </button>
       </div>
     </article>
+  );
+}
+
+function ArcoUploadButton({
+  className,
+  disabled = false,
+  accept = 'image/*',
+  children,
+  onSelect,
+}: {
+  className?: string;
+  disabled?: boolean;
+  accept?: string;
+  children: React.ReactNode;
+  onSelect: (file: File) => void;
+}) {
+  return (
+    <Upload
+      className={className}
+      accept={accept}
+      autoUpload={false}
+      showUploadList={false}
+      disabled={disabled}
+      beforeUpload={(file) => {
+        onSelect(file);
+        return false;
+      }}
+    >
+      {children}
+    </Upload>
   );
 }
 
@@ -3431,26 +3476,24 @@ function AuthPage({
             <p>{isRegister ? '使用邮箱创建账号，注册后自动进入个人主页。' : '请输入邮箱和密码进入工作台。'}</p>
           </div>
         </div>
-        <Tabs.Root className="authModeTabs" value={mode} onValueChange={(value) => onModeChange(value as AuthMode)}>
-          <Tabs.List aria-label="认证方式">
-            <Tabs.Trigger value="login" asChild><button type="button">登录</button></Tabs.Trigger>
-            <Tabs.Trigger value="register" asChild><button type="button">注册</button></Tabs.Trigger>
-          </Tabs.List>
-        </Tabs.Root>
+        <Tabs className="authModeTabs" activeTab={mode} onChange={(value) => onModeChange(value as AuthMode)}>
+          <TabPane key="login" title="登录" />
+          <TabPane key="register" title="注册" />
+        </Tabs>
       <form className="dialogForm" onSubmit={onSubmit}>
         <label className="stackField">
           邮箱
-          <input type="email" value={form.email} onChange={(event) => onChange({ ...form, email: event.target.value })} autoFocus maxLength={128} placeholder="name@example.com" />
+          <Input type="email" value={form.email} onChange={(value) => onChange({ ...form, email: value })} autoFocus maxLength={128} placeholder="name@example.com" />
         </label>
         {isRegister && (
           <label className="stackField">
             昵称
-            <input value={form.displayName} onChange={(event) => onChange({ ...form, displayName: event.target.value })} placeholder="不填默认使用邮箱" />
+            <Input value={form.displayName} onChange={(value) => onChange({ ...form, displayName: value })} placeholder="不填默认使用邮箱" />
           </label>
         )}
         <label className="stackField">
           密码
-          <input type="password" value={form.password} onChange={(event) => onChange({ ...form, password: event.target.value })} minLength={isRegister ? 6 : undefined} maxLength={64} />
+          <Input.Password value={form.password} onChange={(value) => onChange({ ...form, password: value })} minLength={isRegister ? 6 : undefined} maxLength={64} />
         </label>
         {isRegister && <p className="formHint">邮箱将作为登录账号，密码至少 6 位。</p>}
         {message && <p className="inlineMessage">{message}</p>}
@@ -3482,36 +3525,41 @@ function SaveThemeDialog({
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
 }) {
   return (
-    <Dialog.Root open onOpenChange={(open) => {
-      if (!open && !loading) onClose();
-    }}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="modalLayer" />
-        <Dialog.Content className="loginDialog themeSaveDialog">
+    <Modal
+      visible
+      title={null}
+      footer={null}
+      className="loginDialog themeSaveDialog"
+      maskClosable={!loading}
+      escToExit={!loading}
+      onCancel={() => {
+        if (!loading) onClose();
+      }}
+    >
       <form className="dialogForm" onSubmit={onSubmit}>
         <div className="modalTitle">
           <div>
-            <Dialog.Title>保存主题</Dialog.Title>
-            <Dialog.Description>保存当前编辑器里的完整主题样式</Dialog.Description>
+            <h2>保存主题</h2>
+            <p>保存当前编辑器里的完整主题样式</p>
           </div>
-          <Dialog.Close asChild><button type="button" disabled={loading}>×</button></Dialog.Close>
+          <Button type="text" htmlType="button" disabled={loading} onClick={() => {
+            if (!loading) onClose();
+          }}>×</Button>
         </div>
         <label className="stackField">
           主题名称
-          <input value={form.name} onChange={(event) => onChange({ ...form, name: event.target.value })} placeholder="请输入主题名称" autoFocus required />
+          <Input value={form.name} onChange={(value) => onChange({ ...form, name: value })} placeholder="请输入主题名称" autoFocus required />
         </label>
         <label className="stackField">
           主题描述
-          <textarea value={form.description} onChange={(event) => onChange({ ...form, description: event.target.value })} placeholder="可选，用来记录适用场景" />
+          <Input.TextArea value={form.description} onChange={(value) => onChange({ ...form, description: value })} placeholder="可选，用来记录适用场景" />
         </label>
         {message && <p className="inlineMessage">{message}</p>}
         <button className="primaryWide" type="submit" disabled={loading}>
           <Save size={18} />{loading ? '保存中...' : '保存'}
         </button>
       </form>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    </Modal>
   );
 }
 
@@ -3592,15 +3640,10 @@ function ProfilePage({
       {message && <p className="inlineMessage">{message}</p>}
       {loading && <ContentSkeleton variant="profile" rows={4} />}
 
-      <Tabs.Root className="profileTabsCard" defaultValue="account">
-        <Tabs.List className="profileTabs" aria-label="个人主页配置页签">
-          <Tabs.Trigger value="account" asChild><button type="button"><User size={16} />账号信息</button></Tabs.Trigger>
-          <Tabs.Trigger value="templates" asChild><button type="button"><Palette size={16} />排版模板</button></Tabs.Trigger>
-          <Tabs.Trigger value="wechat" asChild><button type="button"><Settings size={16} />公众号配置</button></Tabs.Trigger>
-        </Tabs.List>
-
-        <div className="profileTabPanel">
-          <Tabs.Content value="account" className="profileSection profileSectionCompact profileAccountPanel">
+      <Tabs className="profileTabsCard" defaultActiveTab="account">
+        <TabPane key="account" title={<span><User size={16} />账号信息</span>}>
+          <div className="profileTabPanel">
+          <section className="profileSection profileSectionCompact profileAccountPanel">
             <div className="profileSectionHead">
               <h3><User size={18} />账号信息</h3>
             </div>
@@ -3617,25 +3660,20 @@ function ProfilePage({
               <div className="profileAvatarFields">
                 <label className="stackField">
                   头像 URL
-                  <input value={profileForm.avatarUrl} maxLength={1024} onChange={(event) => onProfileFormChange({ ...profileForm, avatarUrl: event.target.value })} placeholder="https://..." />
+                  <Input value={profileForm.avatarUrl} maxLength={1024} onChange={(value) => onProfileFormChange({ ...profileForm, avatarUrl: value })} placeholder="https://..." />
                 </label>
-                <label className="avatarUploadButton">
+                <ArcoUploadButton className="avatarUploadButton" onSelect={onUploadAvatar}>
                   <Camera size={16} />上传头像
-                  <input type="file" accept="image/*" onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) onUploadAvatar(file);
-                    event.currentTarget.value = '';
-                  }} />
-                </label>
+                </ArcoUploadButton>
               </div>
             </div>
             <label className="stackField">
               昵称
-              <input value={profileForm.displayName} maxLength={32} onChange={(event) => onProfileFormChange({ ...profileForm, displayName: event.target.value })} />
+              <Input value={profileForm.displayName} maxLength={32} onChange={(value) => onProfileFormChange({ ...profileForm, displayName: value })} />
             </label>
             <label className="stackField">
               新密码
-              <input type="password" value={profileForm.password} minLength={6} maxLength={64} onChange={(event) => onProfileFormChange({ ...profileForm, password: event.target.value })} placeholder="不修改请留空" />
+              <Input.Password value={profileForm.password} minLength={6} maxLength={64} onChange={(value) => onProfileFormChange({ ...profileForm, password: value })} placeholder="不修改请留空" />
             </label>
             <button className="secondaryWide" onClick={onSaveProfile} disabled={profileSaving}>
               {profileSaving ? <Loader2 className="spin" size={16} /> : <Save size={16} />}{profileSaving ? '保存中' : '保存个人信息'}
@@ -3646,16 +3684,20 @@ function ProfilePage({
               visible={!!visibleSecrets.userUuid}
               onToggle={() => toggleSecret('userUuid')}
             />
-          </Tabs.Content>
+          </section>
+          </div>
+        </TabPane>
 
-          <Tabs.Content value="templates" className="profileSection profileTemplatePanel">
+        <TabPane key="templates" title={<span><Palette size={16} />排版模板</span>}>
+          <div className="profileTabPanel">
+          <section className="profileSection profileTemplatePanel">
             <div className="profileSectionHead">
               <h3><Palette size={18} />排版模板</h3>
               <button onClick={onSaveTemplate}><Save size={16} />保存当前</button>
             </div>
             <label className="stackField">
               模板名称
-              <input value={templateName} onChange={(event) => onTemplateNameChange(event.target.value)} />
+              <Input value={templateName} onChange={onTemplateNameChange} />
             </label>
             <div className="templateList">
               {templates.map((template) => (
@@ -3669,15 +3711,19 @@ function ProfilePage({
               ))}
             </div>
             <button className="secondaryWide" onClick={onSetDefaultTemplate}>设为默认使用</button>
-          </Tabs.Content>
+          </section>
+          </div>
+        </TabPane>
 
-          <Tabs.Content value="wechat" className="profileSection profileWechatPanel">
+        <TabPane key="wechat" title={<span><Settings size={16} />公众号配置</span>}>
+          <div className="profileTabPanel">
+          <section className="profileSection profileWechatPanel">
             <div className="profileSectionHead">
               <h3><Settings size={18} />公众号配置</h3>
               <button onClick={onSaveAccount} disabled={savingAction === 'account'}>{savingAction === 'account' ? <Loader2 className="spin" size={16} /> : <Save size={16} />}保存配置</button>
             </div>
             <p className="profileMuted">每个用户只能维护一个公众号配置，保存会更新当前配置。</p>
-            <label className="stackField">公众号名称<input value={accountForm.name} onChange={(event) => onAccountFormChange({ ...accountForm, name: event.target.value })} /></label>
+            <label className="stackField">公众号名称<Input value={accountForm.name} onChange={(value) => onAccountFormChange({ ...accountForm, name: value })} /></label>
             <SensitiveInput
               label="AppID"
               value={accountForm.appId}
@@ -3694,7 +3740,7 @@ function ProfilePage({
               onToggle={() => toggleSecret('accountAppSecret')}
               onChange={(value) => onAccountFormChange({ ...accountForm, appSecret: value })}
             />
-            <label className="stackField">默认作者<input value={accountForm.author} onChange={(event) => onAccountFormChange({ ...accountForm, author: event.target.value })} /></label>
+            <label className="stackField">默认作者<Input value={accountForm.author} onChange={(value) => onAccountFormChange({ ...accountForm, author: value })} /></label>
             <figure className="coverPreview accountCoverPreview">
               {coverPreviewSrc(accountForm.defaultThumbMediaId) ? (
                 <img src={coverPreviewSrc(accountForm.defaultThumbMediaId)} alt="默认封面" />
@@ -3703,16 +3749,18 @@ function ProfilePage({
               )}
               <figcaption>{accountForm.defaultThumbMediaId ? '当前封面素材已配置' : '请上传公众号素材库封面'}</figcaption>
             </figure>
-            <label className="stackField">上传默认封面到公众号素材库<input type="file" accept="image/*" onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) onUploadCover(file);
-              event.currentTarget.value = '';
-            }} /></label>
-            <label className="stackField">封面素材 media_id<input value={accountForm.defaultThumbMediaId} onChange={(event) => onAccountFormChange({ ...accountForm, defaultThumbMediaId: event.target.value })} /></label>
+            <div className="stackField">
+              上传默认封面到公众号素材库
+              <ArcoUploadButton className="uploadButton" onSelect={onUploadCover}>
+                <Image size={16} />选择封面图片
+              </ArcoUploadButton>
+            </div>
+            <label className="stackField">封面素材 media_id<Input value={accountForm.defaultThumbMediaId} onChange={(value) => onAccountFormChange({ ...accountForm, defaultThumbMediaId: value })} /></label>
             {deletingId === accountForm.id && <p className="profileMuted">配置处理中...</p>}
-          </Tabs.Content>
-        </div>
-      </Tabs.Root>
+          </section>
+          </div>
+        </TabPane>
+      </Tabs>
     </section>
   );
 }
@@ -3750,11 +3798,11 @@ function SensitiveInput({
     <label className="stackField sensitiveField">
       {label}
       <div className="secretControl">
-        <input
+        <Input
           type={visible ? 'text' : 'password'}
           value={value}
           placeholder={placeholder}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={onChange}
         />
         <button type="button" onClick={onToggle} aria-label={visible ? `隐藏${label}` : `显示${label}`} title={visible ? `隐藏${label}` : `显示${label}`}>
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -4129,7 +4177,7 @@ function Slider({ label, value, min, max, onChange }: { label: string; value: nu
   return (
     <label className="fieldRow">
       <span>{label}</span>
-      <input type="range" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <ArcoSlider min={min} max={max} value={value} onChange={(next) => onChange(Array.isArray(next) ? next[0] : next)} />
       <output>{value}</output>
     </label>
   );

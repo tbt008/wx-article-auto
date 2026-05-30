@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Button, Input, Message, Select } from '@arco-design/web-react';
 import {
   ArrowLeft,
   Copy,
@@ -17,6 +18,7 @@ import 'bytemd/dist/index.css';
 import { marked } from 'marked';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+const Option = Select.Option;
 
 type StyleLearningResult = {
   title: string;
@@ -201,6 +203,7 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
   async function parseUrl(target = url) {
     if (!target.trim()) {
       setMessage('请先粘贴微信公众号文章链接');
+      Message.warning('请先粘贴微信公众号文章链接');
       return;
     }
     setLoading(true);
@@ -216,8 +219,11 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
       setWarnings(result.warnings || []);
       setThemeChoice('learned');
       setMessage('样式复制完成');
+      Message.success('样式复制完成');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '解析失败');
+      const nextMessage = error instanceof Error ? error.message : '解析失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setLoading(false);
     }
@@ -227,7 +233,9 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
     try {
       setTemplates(await apiGet<ArticleTemplate[]>(templateListPath(userId)));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '主题加载失败');
+      const nextMessage = error instanceof Error ? error.message : '主题加载失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     }
   }
 
@@ -235,7 +243,9 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
     try {
       setRecords(await apiGet<StyleLearningRecord[]>(`/api/style-learning/records?userId=${encodeURIComponent(userId)}`));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '学习列表加载失败');
+      const nextMessage = error instanceof Error ? error.message : '学习列表加载失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     }
   }
 
@@ -249,6 +259,7 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
     setWarnings([]);
     setThemeChoice('learned');
     setMessage(`已加载学习记录：${record.title}`);
+    Message.success(`已加载学习记录：${record.title}`);
   }
 
   async function removeRecord(record: StyleLearningRecord) {
@@ -258,8 +269,11 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
       await apiDelete(`/api/style-learning/records/${record.id}?userId=${encodeURIComponent(userId)}`);
       setRecords((prev) => prev.filter((item) => item.id !== record.id));
       setMessage('学习记录已删除');
+      Message.success('学习记录已删除');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '删除学习记录失败');
+      const nextMessage = error instanceof Error ? error.message : '删除学习记录失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setActionLoading('');
       setDeleteRecord(null);
@@ -272,8 +286,11 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
     try {
       await copyRichHtml(themePreview.html, copySourceRef.current);
       setMessage('已复制公众号富文本');
+      Message.success('已复制公众号富文本');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '复制失败');
+      const nextMessage = error instanceof Error ? error.message : '复制失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setActionLoading('');
     }
@@ -295,8 +312,11 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
         styleTemplateId: '',
       });
       setMessage(`文章已保存：${article.title}`);
+      Message.success(`文章已保存：${article.title}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '保存文章失败');
+      const nextMessage = error instanceof Error ? error.message : '保存文章失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setActionLoading('');
     }
@@ -325,8 +345,11 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
       await loadTemplates();
       setThemeChoice(template.id);
       setMessage(`模板已保存：${template.name}`);
+      Message.success(`模板已保存：${template.name}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '保存主题失败');
+      const nextMessage = error instanceof Error ? error.message : '保存主题失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setActionLoading('');
     }
@@ -377,7 +400,7 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
         <aside className="standalonePanel">
           <div className="panelTitleRow">
             <h2>学习列表</h2>
-            <button type="button" onClick={loadRecords} title="刷新学习列表"><RefreshCw size={15} /></button>
+            <Button htmlType="button" onClick={loadRecords} title="刷新学习列表"><RefreshCw size={15} /></Button>
           </div>
           <div className="learningRecordList">
             {visibleRecords.map((record) => (
@@ -390,28 +413,28 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
                     <em>{formatDateTime(record.createdAt)} · {record.assets?.length || 0} 张图</em>
                   </span>
                 </button>
-                <button type="button" className="iconDanger" onClick={() => setDeleteRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
+                <Button htmlType="button" className="iconDanger" status="danger" onClick={() => setDeleteRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
                   {actionLoading === record.id ? <Loader2 className="spin" size={15} /> : <Trash2 size={15} />}
-                </button>
+                </Button>
               </div>
             ))}
             {visibleRecords.length === 0 && <p className="emptyState">暂无学习记录。</p>}
           </div>
           <label className="stackField">
             <span>我的主题</span>
-            <select value={themeChoice} onChange={(event) => setThemeChoice(event.target.value)}>
-              <option value="none">无主题，原样展示</option>
-              <option value="learned">当前文章复制样式</option>
+            <Select value={themeChoice} onChange={(value) => setThemeChoice(value)}>
+              <Option value="none">无主题，原样展示</Option>
+              <Option value="learned">当前文章复制样式</Option>
               {templates.map((template) => (
-                <option key={template.id} value={template.id}>{template.name}</option>
+                <Option key={template.id} value={template.id}>{template.name}</Option>
               ))}
-            </select>
+            </Select>
           </label>
           <div className="styleLearningActions">
-            <button onClick={() => { window.location.hash = ''; }}><ArrowLeft size={17} />返回</button>
-            <button onClick={copyHtml} disabled={!!actionLoading}>{actionLoading === 'copy' ? <Loader2 className="spin" size={17} /> : <Copy size={17} />}复制</button>
-            <button onClick={saveArticle} disabled={!!actionLoading}>{actionLoading === 'article' ? <Loader2 className="spin" size={17} /> : <Save size={17} />}保存文章</button>
-            <button onClick={saveTemplate} disabled={!!actionLoading}>{actionLoading === 'template' ? <Loader2 className="spin" size={17} /> : <Palette size={17} />}保存为主题</button>
+            <Button onClick={() => { window.location.hash = ''; }}><ArrowLeft size={17} />返回</Button>
+            <Button onClick={copyHtml} disabled={!!actionLoading}>{actionLoading === 'copy' ? <Loader2 className="spin" size={17} /> : <Copy size={17} />}复制</Button>
+            <Button onClick={saveArticle} disabled={!!actionLoading}>{actionLoading === 'article' ? <Loader2 className="spin" size={17} /> : <Save size={17} />}保存文章</Button>
+            <Button type="primary" onClick={saveTemplate} disabled={!!actionLoading}>{actionLoading === 'template' ? <Loader2 className="spin" size={17} /> : <Palette size={17} />}保存为主题</Button>
           </div>
           {message && <p className="inlineMessage toastNotice" role="status">{message}</p>}
           <h2>样式摘要</h2>
@@ -434,7 +457,7 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
         <section className="standaloneEditor">
           <label className="titleField">
             <span>文章标题</span>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} />
+            <Input value={title} onChange={setTitle} />
           </label>
           <div className="markdownByteEditor">
             <Editor

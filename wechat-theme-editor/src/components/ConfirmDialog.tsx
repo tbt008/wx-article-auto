@@ -1,4 +1,4 @@
-import * as AlertDialog from '@radix-ui/react-alert-dialog';
+import { Button, Modal, Space } from '@arco-design/web-react';
 import { AlertTriangle } from 'lucide-react';
 
 type ConfirmDialogProps = {
@@ -23,31 +23,30 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   return (
-    <AlertDialog.Root open={open} onOpenChange={(nextOpen) => {
-      if (!loading) onOpenChange(nextOpen);
-    }}>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="confirmDialogOverlay" />
-        <AlertDialog.Content className="confirmDialogContent">
-          <div className="confirmDialogIcon" aria-hidden="true">
-            <AlertTriangle size={22} />
-          </div>
-          <div className="confirmDialogBody">
-            <AlertDialog.Title className="confirmDialogTitle">{title}</AlertDialog.Title>
-            <AlertDialog.Description className="confirmDialogDescription">{description}</AlertDialog.Description>
-          </div>
-          <div className="confirmDialogActions">
-            <AlertDialog.Cancel asChild>
-              <button type="button" className="confirmDialogCancel" disabled={loading}>{cancelText}</button>
-            </AlertDialog.Cancel>
-            <AlertDialog.Action asChild>
-              <button type="button" className="confirmDialogConfirm" disabled={loading} onClick={onConfirm}>
-                {loading ? '删除中...' : confirmText}
-              </button>
-            </AlertDialog.Action>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    <Modal
+      visible={open}
+      title={null}
+      footer={null}
+      maskClosable={!loading}
+      escToExit={!loading}
+      className="confirmDialogContent"
+      onCancel={() => {
+        if (!loading) onOpenChange(false);
+      }}
+    >
+      <div className="confirmDialogIcon" aria-hidden="true">
+        <AlertTriangle size={22} />
+      </div>
+      <div className="confirmDialogBody">
+        <h2 className="confirmDialogTitle">{title}</h2>
+        <p className="confirmDialogDescription">{description}</p>
+      </div>
+      <Space className="confirmDialogActions">
+        <Button type="secondary" disabled={loading} onClick={() => onOpenChange(false)}>{cancelText}</Button>
+        <Button type="primary" status="danger" loading={loading} onClick={onConfirm}>
+          {loading ? '删除中...' : confirmText}
+        </Button>
+      </Space>
+    </Modal>
   );
 }

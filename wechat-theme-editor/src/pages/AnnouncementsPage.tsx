@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Button, Input, Message, Select, Switch } from '@arco-design/web-react';
 import { Bell, CheckCircle2, Edit3, Loader2, Plus, Save, Trash2, X } from 'lucide-react';
 import {
   getAnnouncementSettings,
@@ -16,6 +17,7 @@ const typeOptions: Array<{ value: AnnouncementType; label: string }> = [
   { value: 'warning', label: '提醒' },
   { value: 'error', label: '故障' },
 ];
+const Option = Select.Option;
 
 type AnnouncementForm = {
   id?: string;
@@ -52,7 +54,9 @@ export function AnnouncementsPage() {
       setEnabled(settings.enabled);
       setAnnouncements(settings.announcements || []);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '公告配置加载失败');
+      const nextMessage = error instanceof Error ? error.message : '公告配置加载失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setLoading(false);
     }
@@ -78,11 +82,13 @@ export function AnnouncementsPage() {
     const content = form.content.trim();
     if (!content) {
       setMessage('请输入公告内容');
+      Message.warning('请输入公告内容');
       return;
     }
     const publishDate = fromLocalDateInputValue(form.publishDate);
     if (!publishDate) {
       setMessage('请选择有效发布时间');
+      Message.warning('请选择有效发布时间');
       return;
     }
     const nextItem: SystemAnnouncement = {
@@ -114,8 +120,11 @@ export function AnnouncementsPage() {
       setAnnouncements(saved.announcements || []);
       markAnnouncementsRead(saved.announcements || []);
       setMessage('系统公告已保存');
+      Message.success('系统公告已保存');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '公告保存失败');
+      const nextMessage = error instanceof Error ? error.message : '公告保存失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setSaving(false);
     }
@@ -131,15 +140,15 @@ export function AnnouncementsPage() {
         </div>
         <div className="announcementToolbarActions">
           <label className="announcementSwitch">
-            <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />
+            <Switch checked={enabled} onChange={setEnabled} />
             <span>{enabled ? '已启用' : '已停用'}</span>
           </label>
-          <button className="secondaryButton" type="button" onClick={startCreate}>
+          <Button className="secondaryButton" htmlType="button" onClick={startCreate}>
             <Plus size={16} />新公告
-          </button>
-          <button className="primaryAction" type="button" onClick={saveSettings} disabled={saving}>
+          </Button>
+          <Button className="primaryAction" htmlType="button" onClick={saveSettings} disabled={saving}>
             {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}保存
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -148,30 +157,30 @@ export function AnnouncementsPage() {
       <div className="announcementEditor">
         <div className="fieldGroup">
           <label>公告类型</label>
-          <select value={form.type} onChange={(event) => setForm((prev) => ({ ...prev, type: event.target.value as AnnouncementType }))}>
-            {typeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          <Select value={form.type} onChange={(value) => setForm((prev) => ({ ...prev, type: value as AnnouncementType }))}>
+            {typeOptions.map((option) => <Option key={option.value} value={option.value}>{option.label}</Option>)}
+          </Select>
         </div>
         <div className="fieldGroup">
           <label>发布时间</label>
-          <input type="datetime-local" value={form.publishDate} onChange={(event) => setForm((prev) => ({ ...prev, publishDate: event.target.value }))} />
+          <Input type="datetime-local" value={form.publishDate} onChange={(value) => setForm((prev) => ({ ...prev, publishDate: value }))} />
         </div>
         <div className="fieldGroup announcementContentField">
           <label>公告内容</label>
-          <textarea value={form.content} onChange={(event) => setForm((prev) => ({ ...prev, content: event.target.value }))} placeholder="请输入公告内容" />
+          <Input.TextArea value={form.content} onChange={(value) => setForm((prev) => ({ ...prev, content: value }))} placeholder="请输入公告内容" />
         </div>
         <div className="fieldGroup announcementContentField">
           <label>补充说明</label>
-          <input value={form.extra} onChange={(event) => setForm((prev) => ({ ...prev, extra: event.target.value }))} placeholder="可选" />
+          <Input value={form.extra} onChange={(value) => setForm((prev) => ({ ...prev, extra: value }))} placeholder="可选" />
         </div>
         <div className="announcementFormActions">
-          <button className="secondaryButton" type="button" onClick={applyForm}>
+          <Button className="secondaryButton" htmlType="button" onClick={applyForm}>
             <CheckCircle2 size={16} />{editingId ? '更新公告' : '加入列表'}
-          </button>
+          </Button>
           {editingId && (
-            <button className="ghostButton" type="button" onClick={startCreate}>
+            <Button className="ghostButton" htmlType="button" onClick={startCreate}>
               <X size={16} />取消编辑
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -191,8 +200,8 @@ export function AnnouncementsPage() {
               <p>{item.content}</p>
               {item.extra && <small>{item.extra}</small>}
               <div className="announcementCardActions">
-                <button type="button" onClick={() => startEdit(item)}><Edit3 size={15} />编辑</button>
-                <button type="button" onClick={() => removeItem(item)}><Trash2 size={15} />删除</button>
+                <Button htmlType="button" onClick={() => startEdit(item)}><Edit3 size={15} />编辑</Button>
+                <Button htmlType="button" status="danger" onClick={() => removeItem(item)}><Trash2 size={15} />删除</Button>
               </div>
             </article>
           ))}

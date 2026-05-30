@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, Input, Message, Select } from '@arco-design/web-react';
 import { ArrowLeft, BarChart3, CheckCircle2, Loader2, RefreshCw, Search, Trash2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+const Option = Select.Option;
 
 type TopicAnalysis = {
   id: string;
@@ -54,13 +56,16 @@ export function TopicAnalysisPage() {
       setReports(list);
       if (list[0]) await openDetail(list[0].id, false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '分析报告加载失败');
+      const nextMessage = error instanceof Error ? error.message : '分析报告加载失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     }
   }
 
   async function createReport() {
     if (!keyword.trim()) {
       setMessage('请先输入关键词');
+      Message.warning('请先输入关键词');
       return;
     }
     if (loading) return;
@@ -71,8 +76,11 @@ export function TopicAnalysisPage() {
       setReports((prev) => [report, ...prev]);
       await openDetail(report.id, false);
       setMessage(`分析完成：${report.keyword}`);
+      Message.success(`分析完成：${report.keyword}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '创建分析失败');
+      const nextMessage = error instanceof Error ? error.message : '创建分析失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setLoading(false);
     }
@@ -88,10 +96,15 @@ export function TopicAnalysisPage() {
       const nextDetail = await apiGet<TopicDetail>(`/api/topic-analyses/${id}`);
       if (requestId !== detailRequestRef.current) return;
       setDetail(nextDetail);
-      if (showSuccess) setMessage(`已打开报告：${nextDetail.report.keyword}`);
+      if (showSuccess) {
+        setMessage(`已打开报告：${nextDetail.report.keyword}`);
+        Message.success(`已打开报告：${nextDetail.report.keyword}`);
+      }
     } catch (error) {
       if (requestId !== detailRequestRef.current) return;
-      setMessage(error instanceof Error ? error.message : '报告详情加载失败');
+      const nextMessage = error instanceof Error ? error.message : '报告详情加载失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       if (requestId === detailRequestRef.current) {
         setBusyId('');
@@ -109,8 +122,11 @@ export function TopicAnalysisPage() {
       setReports((prev) => [report, ...prev.filter((item) => item.id !== id)]);
       await openDetail(report.id, false);
       setMessage(`重新分析完成：${report.keyword}`);
+      Message.success(`重新分析完成：${report.keyword}`);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '重新分析失败');
+      const nextMessage = error instanceof Error ? error.message : '重新分析失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setBusyId('');
       setDeleteReport(null);
@@ -126,8 +142,11 @@ export function TopicAnalysisPage() {
       setReports((prev) => prev.filter((item) => item.id !== id));
       if (detail?.report.id === id) setDetail(null);
       setMessage('分析报告已删除');
+      Message.success('分析报告已删除');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : '删除失败');
+      const nextMessage = error instanceof Error ? error.message : '删除失败';
+      setMessage(nextMessage);
+      Message.error(nextMessage);
     } finally {
       setBusyId('');
     }
@@ -136,14 +155,15 @@ export function TopicAnalysisPage() {
   function useArticle(url: string) {
     window.location.hash = `#/style-learning?url=${encodeURIComponent(url)}`;
     setMessage('已跳转到样式复制');
+    Message.info('已跳转到样式复制');
   }
 
   return (
     <main className="standalonePage topicAnalysisPage">
       <header className="standaloneHeader">
-        <button onClick={() => { window.location.hash = ''; }}><ArrowLeft size={18} />返回原编辑器</button>
+        <Button onClick={() => { window.location.hash = ''; }}><ArrowLeft size={18} />返回原编辑器</Button>
         <div><h1>选题分析</h1><p>输入关键词，获取热门文章分析与选题洞察</p></div>
-        <button className="primaryButton" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <Search size={18} />}开始分析</button>
+        <Button className="primaryButton" type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <Search size={18} />}开始分析</Button>
       </header>
       {message && <div className="toastNotice" role="status">{message}</div>}
 
@@ -151,18 +171,18 @@ export function TopicAnalysisPage() {
         <div className="topicMain">
           <section className="historyBand">
             <strong>历史关键词</strong>
-            {['公众号矩阵', '跨境电商', 'AI 工具', '新媒体运营'].map((item) => <button key={item} onClick={() => setKeyword(item)}>{item}</button>)}
+            {['公众号矩阵', '跨境电商', 'AI 工具', '新媒体运营'].map((item) => <Button key={item} onClick={() => setKeyword(item)}>{item}</Button>)}
           </section>
           <section className="analysisBox">
             <h2>新建分析</h2>
             <div className="analysisForm">
-              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="输入关键词，如：AI 工具、跨境电商..." />
-              <select value={range} onChange={(event) => setRange(event.target.value)}>
-                <option>最近 7 天</option>
-                <option>最近 30 天</option>
-                <option>最近 90 天</option>
-              </select>
-              <button className="primaryButton" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <BarChart3 size={18} />}开始分析</button>
+              <Input value={keyword} onChange={setKeyword} placeholder="输入关键词，如：AI 工具、跨境电商..." />
+              <Select value={range} onChange={setRange}>
+                <Option value="最近 7 天">最近 7 天</Option>
+                <Option value="最近 30 天">最近 30 天</Option>
+                <Option value="最近 90 天">最近 90 天</Option>
+              </Select>
+              <Button className="primaryButton" type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <BarChart3 size={18} />}开始分析</Button>
             </div>
             <div className="stepRow"><span><CheckCircle2 size={16} />获取文章</span><span><CheckCircle2 size={16} />排行榜</span><span><CheckCircle2 size={16} />洞察</span></div>
           </section>
@@ -173,8 +193,8 @@ export function TopicAnalysisPage() {
               <article key={report.id} className={detail?.report.id === report.id ? 'active' : ''} onClick={() => openDetail(report.id)}>
                 <div><h3>{report.keyword}</h3><p>{report.articleCount} 篇文章 · {formatDate(report.createdAt)}</p></div>
                 <span>{report.status === 'COMPLETED' ? '已完成' : report.status}</span>
-                <button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); void rerun(report.id); }}>{busyId === report.id ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}重新分析</button>
-                <button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); setDeleteReport(report); }}><Trash2 size={16} />删除</button>
+                <Button disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); void rerun(report.id); }}>{busyId === report.id ? <Loader2 className="spin" size={16} /> : <RefreshCw size={16} />}重新分析</Button>
+                <Button status="danger" disabled={busyId === report.id} onClick={(event) => { event.stopPropagation(); setDeleteReport(report); }}><Trash2 size={16} />删除</Button>
               </article>
             ))}
           </section>
