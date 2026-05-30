@@ -413,7 +413,7 @@ export function StyleLearningPage({ userId }: StyleLearningPageProps) {
                     <em>{formatDateTime(record.createdAt)} · {record.assets?.length || 0} 张图</em>
                   </span>
                 </button>
-                <Button htmlType="button" className="iconDanger" status="danger" onClick={() => setDeleteRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
+                <Button htmlType="button" type="text" status="danger" onClick={() => setDeleteRecord(record)} disabled={actionLoading === record.id} title="删除学习记录">
                   {actionLoading === record.id ? <Loader2 className="spin" size={15} /> : <Trash2 size={15} />}
                 </Button>
               </div>

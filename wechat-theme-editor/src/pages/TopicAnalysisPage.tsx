@@ -163,7 +163,7 @@ export function TopicAnalysisPage() {
       <header className="standaloneHeader">
         <Button onClick={() => { window.location.hash = ''; }}><ArrowLeft size={18} />返回原编辑器</Button>
         <div><h1>选题分析</h1><p>输入关键词，获取热门文章分析与选题洞察</p></div>
-        <Button className="primaryButton" type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <Search size={18} />}开始分析</Button>
+        <Button type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <Search size={18} />}开始分析</Button>
       </header>
       {message && <div className="toastNotice" role="status">{message}</div>}
 
@@ -182,7 +182,7 @@ export function TopicAnalysisPage() {
                 <Option value="最近 30 天">最近 30 天</Option>
                 <Option value="最近 90 天">最近 90 天</Option>
               </Select>
-              <Button className="primaryButton" type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <BarChart3 size={18} />}开始分析</Button>
+              <Button type="primary" onClick={createReport} disabled={loading}>{loading ? <Loader2 className="spin" size={18} /> : <BarChart3 size={18} />}开始分析</Button>
             </div>
             <div className="stepRow"><span><CheckCircle2 size={16} />获取文章</span><span><CheckCircle2 size={16} />排行榜</span><span><CheckCircle2 size={16} />洞察</span></div>
           </section>

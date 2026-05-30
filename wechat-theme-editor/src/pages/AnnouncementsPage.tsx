@@ -143,10 +143,10 @@ export function AnnouncementsPage() {
             <Switch checked={enabled} onChange={setEnabled} />
             <span>{enabled ? '已启用' : '已停用'}</span>
           </label>
-          <Button className="secondaryButton" htmlType="button" onClick={startCreate}>
+          <Button type="secondary" htmlType="button" onClick={startCreate}>
             <Plus size={16} />新公告
           </Button>
-          <Button className="primaryAction" htmlType="button" onClick={saveSettings} disabled={saving}>
+          <Button type="primary" htmlType="button" onClick={saveSettings} disabled={saving}>
             {saving ? <Loader2 size={16} className="spin" /> : <Save size={16} />}保存
           </Button>
         </div>
@@ -174,11 +174,11 @@ export function AnnouncementsPage() {
           <Input value={form.extra} onChange={(value) => setForm((prev) => ({ ...prev, extra: value }))} placeholder="可选" />
         </div>
         <div className="announcementFormActions">
-          <Button className="secondaryButton" htmlType="button" onClick={applyForm}>
+          <Button type="secondary" htmlType="button" onClick={applyForm}>
             <CheckCircle2 size={16} />{editingId ? '更新公告' : '加入列表'}
           </Button>
           {editingId && (
-            <Button className="ghostButton" htmlType="button" onClick={startCreate}>
+            <Button type="text" htmlType="button" onClick={startCreate}>
               <X size={16} />取消编辑
             </Button>
           )}
